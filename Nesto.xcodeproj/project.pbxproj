@@ -1,0 +1,437 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		78C29D43BE3AB59AE5919081 /* NestoNetwork in Frameworks */ = {isa = PBXBuildFile; productRef = BBF43DE9692EE83F0344849E /* NestoNetwork */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D2A4C4B747EF58A9B9DD25D9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 94E488C48B2C093B71FD579C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FDC773E4793C7A9421A8C4CA;
+			remoteInfo = Nesto;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		AC60B9B9A143B316D794C98A /* Nesto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nesto.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		08CA9EA8B22E2E2478E55573 /* NestoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NestoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D70B99E41E78731840F5D31F /* Nesto */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Nesto;
+			sourceTree = "<group>";
+		};
+		26F636FBA2A0A629591164EB /* NestoTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NestoTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0823E9BC224BE58C68C92692 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				78C29D43BE3AB59AE5919081 /* NestoNetwork in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00BEA0CB2CAA460D46A31F57 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B7B185B1DBABBFAA6ADC87AC = {
+			isa = PBXGroup;
+			children = (
+				D70B99E41E78731840F5D31F /* Nesto */,
+				26F636FBA2A0A629591164EB /* NestoTests */,
+				869271045703878B9980C18A /* Frameworks */,
+				7E9E504117E5F4ECB45FA8E7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		869271045703878B9980C18A /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		7E9E504117E5F4ECB45FA8E7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AC60B9B9A143B316D794C98A /* Nesto.app */,
+				08CA9EA8B22E2E2478E55573 /* NestoTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		FDC773E4793C7A9421A8C4CA /* Nesto */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6CF5B267A86717436240EA9B /* Build configuration list for PBXNativeTarget "Nesto" */;
+			buildPhases = (
+				A53CB07866383966E040D64F /* Sources */,
+				0823E9BC224BE58C68C92692 /* Frameworks */,
+				B3E5EB0B93CEEE94F5BFE730 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D70B99E41E78731840F5D31F /* Nesto */,
+			);
+			name = Nesto;
+			packageProductDependencies = (
+				BBF43DE9692EE83F0344849E /* NestoNetwork */,
+			);
+			productName = Nesto;
+			productReference = AC60B9B9A143B316D794C98A /* Nesto.app */;
+			productType = "com.apple.product-type.application";
+		};
+		3495AD4DE482F0580C8DA721 /* NestoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2C93E61DF5B1F3220551B6D6 /* Build configuration list for PBXNativeTarget "NestoTests" */;
+			buildPhases = (
+				6479DE130FB52FBE7BEC275B /* Sources */,
+				00BEA0CB2CAA460D46A31F57 /* Frameworks */,
+				811AB0C2EF18A91F63C688D0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CE10412F6B443044A88CDDE6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				26F636FBA2A0A629591164EB /* NestoTests */,
+			);
+			name = NestoTests;
+			packageProductDependencies = (
+			);
+			productName = NestoTests;
+			productReference = 08CA9EA8B22E2E2478E55573 /* NestoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		94E488C48B2C093B71FD579C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					FDC773E4793C7A9421A8C4CA = {
+						CreatedOnToolsVersion = 26.5;
+					};
+					3495AD4DE482F0580C8DA721 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = FDC773E4793C7A9421A8C4CA;
+					};
+				};
+			};
+			buildConfigurationList = E664D5E6AFC80323D82AD5AD /* Build configuration list for PBXProject "Nesto" */;
+			developmentRegion = tr;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				tr,
+				Base,
+			);
+			mainGroup = B7B185B1DBABBFAA6ADC87AC;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				3B6D18C8C89F903A89DBFABC /* XCLocalSwiftPackageReference "NestoNetwork" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7E9E504117E5F4ECB45FA8E7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FDC773E4793C7A9421A8C4CA /* Nesto */,
+				3495AD4DE482F0580C8DA721 /* NestoTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B3E5EB0B93CEEE94F5BFE730 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		811AB0C2EF18A91F63C688D0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A53CB07866383966E040D64F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6479DE130FB52FBE7BEC275B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CE10412F6B443044A88CDDE6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FDC773E4793C7A9421A8C4CA /* Nesto */;
+			targetProxy = D2A4C4B747EF58A9B9DD25D9 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		81140319D19BA32F8DDC7CDE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		DB197B0EA8A2C2837406A40D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		72DF3F018E2B90822EC0F98D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nesto;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mekân girişindeki QR kodu okuyup rezervasyonuna giriş yapabilmen için kamerayı kullanıyoruz.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nesto.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5F07BAE8EFE43F2D260A18C2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nesto;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mekân girişindeki QR kodu okuyup rezervasyonuna giriş yapabilmen için kamerayı kullanıyoruz.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nesto.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		DB0A9B0DFD8842E19C85E4EF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nesto.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Nesto.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Nesto";
+			};
+			name = Debug;
+		};
+		5F729F52FA5EB35FFC4B6762 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nesto.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Nesto.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Nesto";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E664D5E6AFC80323D82AD5AD /* Build configuration list for PBXProject "Nesto" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				81140319D19BA32F8DDC7CDE /* Debug */,
+				DB197B0EA8A2C2837406A40D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6CF5B267A86717436240EA9B /* Build configuration list for PBXNativeTarget "Nesto" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				72DF3F018E2B90822EC0F98D /* Debug */,
+				5F07BAE8EFE43F2D260A18C2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2C93E61DF5B1F3220551B6D6 /* Build configuration list for PBXNativeTarget "NestoTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DB0A9B0DFD8842E19C85E4EF /* Debug */,
+				5F729F52FA5EB35FFC4B6762 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		3B6D18C8C89F903A89DBFABC /* XCLocalSwiftPackageReference "NestoNetwork" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = NestoNetwork;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BBF43DE9692EE83F0344849E /* NestoNetwork */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3B6D18C8C89F903A89DBFABC /* XCLocalSwiftPackageReference "NestoNetwork" */;
+			productName = NestoNetwork;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 94E488C48B2C093B71FD579C /* Project object */;
+}
