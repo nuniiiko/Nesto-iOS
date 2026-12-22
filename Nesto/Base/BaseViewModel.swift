@@ -69,8 +69,11 @@ class BaseViewModel<R: RouterProtocol>: BaseViewModelProtocol {
     ///   - showsLoading: `false` verilirse eldeki içerik yenilenirken iskelet gösterilmez.
     ///   - operation: Yüklenecek veri.
     ///   - update: Durum her değiştiğinde çağrılır.
+    ///
+    /// `final`: alt sınıflar bu metodu değiştirmez. Ayrıca derleyicinin artımlı derlemede
+    /// metodu yanlış adla arayıp "Undefined symbols" bağlama hatası vermesini önler.
     @discardableResult
-    func load<Value>(
+    final func load<Value>(
         showsLoading: Bool = true,
         _ operation: @escaping @MainActor () async throws -> Value,
         update: @escaping @MainActor (ViewState<Value>) -> Void
