@@ -5,12 +5,13 @@
 
 import UIKit
 
-/// Pencereyi kurar ve kök ekranı (sekme denetleyicisi) yerleştirir.
+/// Pencereyi kurar; kök ekranın seçimini `AppRouter`'a bırakır.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     // MARK: - Properties
 
     var window: UIWindow?
+    private var appRouter: AppRouter?
 
     // MARK: - UIWindowSceneDelegate
 
@@ -25,9 +26,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let dependencies = AppDependencies.live()
 
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = MainTabBarController(dependencies: dependencies)
         window.tintColor = NestoColor.primaryUIColor
-        window.makeKeyAndVisible()
         self.window = window
+
+        let appRouter = AppRouter(window: window, dependencies: dependencies)
+        self.appRouter = appRouter
+        appRouter.start()
     }
 }

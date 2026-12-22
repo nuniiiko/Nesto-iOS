@@ -6,31 +6,29 @@
 import Foundation
 import SwiftData
 
-/// Kullanıcı profilinin cihazdaki kalıcı kaydı (SwiftData).
+/// Hesaba ait masa tercihlerinin kalıcı kaydı (SwiftData).
+///
+/// Ad ve e-posta hesabın kendisinde (`AccountRecord`) tutulur; burada tekrar edilmez.
 @Model
 final class ProfileRecord {
 
     // MARK: - Properties
 
-    var fullName: String
-    var email: String
+    /// Eski sürümden kalan, hesaba bağlı olmayan kayıtlar boş kimlikle gelir.
+    var accountId: String = ""
     var preferredFeaturesRaw: [String]
 
     // MARK: - Init
 
-    init(profile: Profile) {
-        fullName = profile.fullName
-        email = profile.email
-        preferredFeaturesRaw = TableFeature.ordered(profile.preferredFeatures).map(\.rawValue)
+    init(accountId: String, preferredFeatures: Set<TableFeature>) {
+        self.accountId = accountId
+        preferredFeaturesRaw = TableFeature.ordered(preferredFeatures).map(\.rawValue)
     }
 
     // MARK: - Mapping
 
-    var profile: Profile {
-        Profile(
-            fullName: fullName,
-            email: email,
-            preferredFeatures: Set(preferredFeaturesRaw.compactMap(TableFeature.init(rawValue:)))
-        )
+    var preferredFeatures: Set<TableFeature> {
+        get { Set(preferredFeaturesRaw.compactMap(TableFeature.init(rawValue:))) }
+        set { preferredFeaturesRaw = TableFeature.ordered(newValue).map(\.rawValue) }
     }
 }

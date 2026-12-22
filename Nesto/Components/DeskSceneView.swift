@@ -16,6 +16,8 @@ struct DeskSceneView<Overlay: View>: View {
     let isOn: Bool
     /// Lambanın yanmasından önceki bekleme (saniye).
     var delay: Double = 0.25
+    /// Genişlik / yükseklik. 1'den büyük değerlerde sahnenin üstü ve altı kırpılır.
+    var aspectRatio: CGFloat = 1
     @ViewBuilder var overlay: Overlay
 
     @State private var isLit = false
@@ -24,7 +26,7 @@ struct DeskSceneView<Overlay: View>: View {
 
     var body: some View {
         Color.clear
-            .aspectRatio(1, contentMode: .fit)
+            .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay {
                 ZStack {
                     Image("desk-lamp-off").resizable().scaledToFill()
@@ -48,7 +50,7 @@ struct DeskSceneView<Overlay: View>: View {
 }
 
 extension DeskSceneView where Overlay == EmptyView {
-    init(isOn: Bool, delay: Double = 0.25) {
-        self.init(isOn: isOn, delay: delay) { EmptyView() }
+    init(isOn: Bool, delay: Double = 0.25, aspectRatio: CGFloat = 1) {
+        self.init(isOn: isOn, delay: delay, aspectRatio: aspectRatio) { EmptyView() }
     }
 }

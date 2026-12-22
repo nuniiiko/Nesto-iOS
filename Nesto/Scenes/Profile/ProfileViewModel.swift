@@ -16,8 +16,11 @@ protocol ProfileViewModelInterface: BaseViewModelProtocol {
     var errorMessage: String? { get set }
 
     func togglePreference(_ feature: TableFeature)
-    func saveName(_ name: String)
+    func saveName(firstName: String, lastName: String)
     func didTapReminders()
+    func didTapPrivacyNotice()
+    func didTapSignOut()
+    func didConfirmDeleteAccount()
     func retry()
 }
 
@@ -35,12 +38,16 @@ final class ProfileViewModel: BaseViewModel<ProfileRouter>, ProfileViewModelInte
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
-        dependencies.profileRepository.changes
-            .sink { [weak self] in
-                guard let self else { return }
-                self.loadProfile(showsLoading: false)
-            }
-            .store(in: &cancellables)
+        // Tercih ya da ad değiştiğinde profil yeniden okunur.
+        Publishers.Merge(
+            dependencies.profileRepository.changes,
+            dependencies.authService.accountChanges.dropFirst().map { _ in }
+        )
+        .sink { [weak self] in
+            guard let self else { return }
+            self.loadProfile(showsLoading: false)
+        }
+        .store(in: &cancellables)
     }
 
     override func viewWillAppear() {
@@ -58,9 +65,9 @@ final class ProfileViewModel: BaseViewModel<ProfileRouter>, ProfileViewModelInte
         perform { try await repository.updatePreferredFeatures(features) }
     }
 
-    func saveName(_ name: String) {
-        let repository = dependencies.profileRepository
-        perform { try await repository.updateFullName(name) }
+    func saveName(firstName: String, lastName: String) {
+        let authService = dependencies.authService
+        perform { try await authService.updateName(firstName: firstName, lastName: lastName) }
     }
 
     func didTapReminders() {
@@ -76,6 +83,20 @@ final class ProfileViewModel: BaseViewModel<ProfileRouter>, ProfileViewModelInte
         case .allowed, nil:
             break
         }
+    }
+
+    func didTapPrivacyNotice() {
+        router.presentPrivacyNotice()
+    }
+
+    /// Oturum kapanınca `AppRouter` giriş ekranını açar.
+    func didTapSignOut() {
+        dependencies.authService.signOut()
+    }
+
+    func didConfirmDeleteAccount() {
+        let authService = dependencies.authService
+        perform { try await authService.deleteAccount() }
     }
 
     func retry() {

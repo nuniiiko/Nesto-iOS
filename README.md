@@ -15,7 +15,7 @@ Atatürk Üniversitesi, Bilgisayar Mühendisliği, Mobil Programlama dönem proj
 olacak mı**. Nesto bunu kat planı üzerinden gösterir. Masa saatlik ayrılır, mekâna gelince QR kodla
 giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılır.
 
-## 2. Ekranlar (Android sürümündeki 7 ekran ve QR ile giriş)
+## 2. Ekranlar (Android sürümündeki 7 ekran, QR ile giriş ve hesap ekranları)
 
 | Ekran | Scene klasörü | Ne yapar |
 |---|---|---|
@@ -25,19 +25,22 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 | Masa seçimi | `Scenes/Tables` | Lambalı kat planı, tercih sıralı masa listesi |
 | Saat seçimi / rezervasyon | `Scenes/Reserve` | 14 günlük takvim, gün şeridi, başlangıç/bitiş seçimi, **POST** ile senkron |
 | Rezervasyonlarım | `Scenes/Reservations` | Yaklaşan/geçmiş, saat değiştir, iptal, kaydırarak sil |
-| Profil | `Scenes/Profile` | Ad düzenleme, masa tercihleri, çalışma özeti, bildirim izni |
+| Profil | `Scenes/Profile` | Ad-soyad düzenleme, masa tercihleri, çalışma özeti, bildirim izni, çıkış, hesabı silme |
 | QR ile giriş | `Scenes/CheckIn` | Kamera ile QR okuma, kamerasız cihazda kodu elle yazma |
+| Giriş yap | `Scenes/Login` | E-posta ve şifreyle ya da Apple ile giriş |
+| Kayıt ol | `Scenes/SignUp` | Ad, soyad, e-posta, şifre kuralları, KVKK onayı; Apple ile kayıt |
+| Aydınlatma Metni | `Scenes/PrivacyNotice` | KVKK aydınlatma metni; kayıttan açılınca "Okudum, anladım" |
 
 ## 3. Ödev gereksinimleri nerede karşılanıyor
 
 | Gereksinim | Karşılığı |
 |---|---|
-| En az 3 işlevsel ekran | 8 ekran (yukarıdaki tablo) |
-| Kalıcı veri | **SwiftData** (`Data/Persistence`): rezervasyonlar ve profil, uygulama kapansa da kalır |
-| Ekleme / silme / güncelleme / listeleme | Rezervasyon ekle (`create`), saat değiştir (`reschedule`), iptal (`cancel`), sil (`delete`), listele (`reservations`); profil adı ve tercihleri güncelle |
+| En az 3 işlevsel ekran | 11 ekran (yukarıdaki tablo) |
+| Kalıcı veri | **SwiftData** (`Data/Persistence`): hesaplar, rezervasyonlar ve tercihler; **Anahtar Zinciri**: şifre özetleri. Uygulama kapansa da kalır, oturum hatırlanır |
+| Ekleme / silme / güncelleme / listeleme | Rezervasyon ekle (`create`), saat değiştir (`reschedule`), iptal (`cancel`), sil (`delete`), listele (`reservations`); hesap oluştur (`signUp`), ad-soyad ve tercihleri güncelle, hesabı sil (`deleteAccount`) |
 | Cihaz özelliği | **Kamera** (AVFoundation QR okuyucu) ve **bildirimler** (UserNotifications: başlamadan 30 dk önce ve girişi unutursan 10 dk sonra) |
 | API kullanımı | **GET**: Open-Meteo anlık hava durumu. **POST**: rezervasyonun sunucuya bildirilmesi (DummyJSON) |
-| En az 3 özgün özellik | Bölüm 6 |
+| En az 3 özgün özellik | Bölüm 7 |
 
 ## 4. Mimari: MVVM-R
 
@@ -61,8 +64,13 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
   Başlık, büyük başlık ve sekme çubuğunu gizleme ayarlarını yapar, yaşam döngüsünü view model'e iletir.
 - **View'lar generic**: `HomeView<ViewModel: HomeViewModelInterface>`. View somut sınıfı değil,
   `...ViewModelInterface` protokolünü tanır.
-- **Navigasyon her zaman router üzerinden gider.** View'larda `NavigationLink` yoktur. Uygulama
-  `UITabBarController` → `UINavigationController` kökünden açılır (`Application/`).
+- **Navigasyon her zaman router üzerinden gider.** View'larda `NavigationLink` yoktur. Kök ekranı
+  `Application/AppRouter` seçer: oturum yoksa giriş akışı, varsa `UITabBarController` →
+  `UINavigationController`. Giriş, kayıt, çıkış ve hesap silme ekranları bir yere geçiş yapmaz;
+  yalnızca oturumu değiştirir, geçişi `AppRouter` yapar.
+- **Ortak form mantığı**: Giriş ve kayıt view model'leri `Scenes/Auth/AuthFormViewModel`'den türer.
+  Gönderim durumu, hata metni ve "Apple ile giriş" bir kez yazılır. Aydınlatma metnini açmak
+  `PrivacyNoticeRoutable` protokolüyle giriş, kayıt ve profil router'larında ortaktır.
 - **Bağımlılıklar**: `AppDependencies` tek bir yerde kurulur ve router üzerinden her modüle ulaşır.
   Repository ve servisler protokol arkasındadır, bu yüzden testlerde değiştirilebilir.
 
@@ -76,7 +84,7 @@ Nesto/
 ├── Components/       Uygulamaya özgü bileşenler (kat planı, bilet, gün şeridi, mekân kartı…)
 ├── Domain/           Saf iş kuralları: müsaitlik, rezervasyon yaşam döngüsü, QR doğrulama, hava önerisi
 ├── Data/             SwiftData kayıtları, repository'ler, örnek veri ve doluluk simülasyonu
-├── Services/         Hava durumu (GET), bildirimler, QR üretici
+├── Services/         Kimlik (AuthService, şifre özeti, Anahtar Zinciri, Apple), hava durumu (GET), bildirimler, QR üretici
 └── Scenes/<Özellik>/ Router, ViewModel(+Interface), View, ViewController
     └── Reserve/
         ├── Network/  ReservationSyncEndpoint, ReservationSyncRequest (POST)
@@ -95,7 +103,38 @@ En düşük sürüm **iOS 17.0**. iOS 26 ve üzerinde `glassEffect`, `GlassEffec
 `ultraThinMaterial` ile çizilir. Seçim tek bir yerde, `DesignSystem/Modifiers/GlassModifiers.swift`
 ve `NestoButton` içinde `#available(iOS 26.0, *)` ile yapılır. Ekranlar bu ayrımı bilmez.
 
-## 5. API'ler
+## 5. Hesap, güvenlik ve KVKK
+
+Hesaplar şimdilik **cihazda** tutulur (Android sürümünde de giriş sistemi yoktu). Kimlik işlemleri
+`AuthServiceProtocol` arkasındadır; gerçek bir sunucuya (ör. Supabase) geçerken yalnızca bu
+protokolü uygulayan sınıf değişir, ekranlar değişmez.
+
+- **Şifre saklanmaz.** Yalnızca rastgele tuzlu **PBKDF2-HMAC-SHA256** özeti (600.000 tur) tutulur ve
+  özet SwiftData'da değil **iOS Anahtar Zinciri**'ndedir (`WhenUnlockedThisDeviceOnly`).
+- **Şifre kuralları**: en az 8 karakter, büyük harf, küçük harf, rakam, özel karakter, boşluk yok.
+  Kurallar yazarken tek tek işaretlenir (`Domain/Auth/PasswordPolicy.swift`).
+- **Hatalı giriş**: Mesaj e-postanın mı şifrenin mi yanlış olduğunu söylemez. 5 hatalı denemeden
+  sonra o e-posta 30 saniye kilitlenir.
+- **Hesaplar birbirinden ayrıdır**: Her rezervasyon bir hesaba aittir. Aynı telefondaki başka bir
+  hesabın rezervasyonu listede görünmez ama o masayı dolu gösterir. Cihazda açılan ilk hesap,
+  güncellemeden önce kaydedilmiş verileri devralır.
+- **Apple ile giriş**: Apple adı ve e-postayı yalnızca ilk girişte verir; sonraki girişlerde aynı
+  hesap Apple kimliğinden bulunur. Apple'ın doğruladığı e-posta mevcut bir hesaba aitse hesap
+  Apple'a bağlanır. Kullanıcı Ayarlar'dan izni geri alırsa uygulama öne gelince oturum kapanır.
+- **KVKK**: Kayıtta aydınlatma metni kutusu önceden işaretli gelmez; metin okunup "Okudum, anladım"
+  denince işaretlenir. Onaylanan metnin sürümü ve tarihi hesapta saklanır ve profilde görünür.
+  Profilden **hesap silinebilir** (KVKK m.11 ve App Store kuralı 5.1.1(v)): hesap, rezervasyonlar,
+  tercihler, şifre özeti ve bekleyen hatırlatıcılar silinir. Aydınlatma metni bir ders projesi için
+  hazırlanmış taslaktır; gerçek bir hizmette hukukçu onayından geçmelidir.
+
+> **Apple ile giriş için not:** Bu özellik yalnızca ücretli Apple Developer hesabıyla imzalanan
+> uygulamada uçtan uca çalışır. Simülatör derlemesinde yetki (`Nesto.entitlements`) eklidir ve
+> Apple'ın giriş penceresi açılır; simülatörde Ayarlar'dan bir Apple hesabıyla oturum açılması gerekir.
+> Gerçek cihazda ücretli hesapla denemek için Xcode'da **Signing & Capabilities → + Capability →
+> Sign in with Apple** eklenmelidir. Ücretsiz (Personal Team) hesap bu yetkiyi desteklemez; bu yüzden
+> cihaz derlemesine varsayılan olarak eklenmedi, aksi hâlde uygulama telefona yüklenemezdi.
+
+## 6. API'ler
 
 | İstek | Uç nokta | Nerede |
 |---|---|---|
@@ -108,7 +147,7 @@ Gerçek bir arka uca (ör. Supabase) geçerken yalnızca `Domain` ve endpoint `p
 
 Mekânlar ve doluluklar Android sürümündeki gibi **örnek veridir** ve uygulamada açıkça belirtilir.
 
-## 6. Özgün özellikler
+## 7. Özgün özellikler
 
 1. **Lambalı kat planı**: Masa seçilince salon kararır ve yalnızca o masanın lambası yanar (her masa için ayrı ışık görseli).
 2. **Havaya göre masa önerisi**: Open-Meteo verisiyle yağmurda sessiz ve lambalı masa, güneşli günde pencere kenarı önerilir. Öneriye dokununca Keşfet bu filtreyle açılır.
@@ -117,7 +156,7 @@ Mekânlar ve doluluklar Android sürümündeki gibi **örnek veridir** ve uygula
 5. **Gün şeridi**: Masanın günü tek bir şeritte görünür: dolu saatler koyu, seçimin lamba sarısıdır.
 6. **Çalışma özeti**: Tamamlanan oturum sayısı, masa başında geçen süre, katılım oranı ve en sık gidilen mekân.
 
-## 7. Android sürümüyle uyum
+## 8. Android sürümüyle uyum
 
 Swift kodu Android'de çalışmaz. Uyum **veri ve davranış** düzeyindedir:
 
@@ -128,7 +167,7 @@ Swift kodu Android'de çalışmaz. Uyum **veri ve davranış** düzeyindedir:
 - Rezervasyon durumları (`pending`, `confirmed`, `checked_in`, `completed`, `cancelled`, `no_show`),
   30 dakika toleransı ve çakışma kuralı iki sürümde aynıdır.
 
-## 8. Kod düzeni
+## 9. Kod düzeni
 
 - Her dosya `// MARK: -` bölümleriyle ayrılır (Properties, Init, Lifecycle, Actions, Loading…).
   Xcode'daki `swift-mark` snippet'ıyla eklenir.
@@ -137,7 +176,7 @@ Swift kodu Android'de çalışmaz. Uyum **veri ve davranış** düzeyindedir:
 - Uygulama hedefi `MainActor` varsayılan izolasyonla derlenir. Ağ modelleri ve saf alan tipleri
   `nonisolated` işaretlidir. Derleme **uyarısızdır**.
 
-## 9. Çalıştırma ve test
+## 10. Çalıştırma ve test
 
 Xcode 26 ile `Nesto.xcodeproj` dosyasını açıp **Nesto** şemasını çalıştırın. Komut satırından:
 
@@ -154,13 +193,15 @@ Her mekânın kodu, detay ekranının altındaki "Giriş kodu" bölümünde gör
 
 | Kontrol | Durum |
 |---|---|
-| Uygulama birim testleri (21) | Geçti, iOS 26.5 simülatörü |
+| Uygulama birim testleri (41) | Geçti, iOS 26.5 simülatörü |
 | NestoNetwork testleri (6) | Geçti, `swift test` |
 | Derleme | iOS 26.5 ve iOS 17.4 simülatörü, uyarısız |
 | Simülatörde elle deneme | Ana sayfa → Keşfet → Detay → Masa → Saat → Rezervasyon (POST yanıtı alındı) → Rezervasyonlarım (iptal, sil) → Profil → QR (elle kod) |
+| Simülatörde hesap akışı | Kayıt (alan hataları, şifre kuralları, KVKK metni ve onayı) → çıkış → hatalı şifre → giriş → ad düzenleme → hesabı silme |
+| Apple ile giriş | Apple penceresi açılıyor; Apple hesabıyla uçtan uca giriş **denenmedi** (ücretli geliştirici hesabı ve simülatörde Apple hesabı gerekir). Hesap tarafı birim testlerle doğrulandı |
 | Gerçek cihazda kamera ile QR okuma | **Denenmedi** (simülatörde kamera yok) |
 
-## 10. Rapor için notlar
+## 11. Rapor için notlar
 
 ### Yapay zekâ kullanımı
 

@@ -30,6 +30,9 @@ protocol ReservationRepositoryProtocol: AnyObject {
 
 /// Rezervasyonları cihazda SwiftData ile saklar.
 ///
+/// Her kayıt bir hesaba aittir: listeler yalnızca oturum açmış hesabın kayıtlarını gösterir.
+/// Aynı cihazdaki başka bir hesabın rezervasyonu ise o masayı dolu gösterir.
+///
 /// Çakışma kontrolü burada yapılır. Supabase bağlandığında bu kontrolün asıl sahibi
 /// veritabanı kısıtı olacak; uygulamadaki kontrol yalnızca erken uyarı olarak kalacak.
 final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
@@ -37,6 +40,7 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
     // MARK: - Properties
 
     private let context: ModelContext
+    private let session: SessionStore
     private let venues: [String: VenueWithTables]
     private let simulator: OccupancySimulator
     private let changeSubject = PassthroughSubject<Void, Never>()
@@ -47,8 +51,9 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     // MARK: - Init
 
-    init(context: ModelContext, venues: [VenueWithTables], simulator: OccupancySimulator) {
+    init(context: ModelContext, session: SessionStore, venues: [VenueWithTables], simulator: OccupancySimulator) {
         self.context = context
+        self.session = session
         self.venues = Dictionary(uniqueKeysWithValues: venues.map { ($0.venue.id, $0) })
         self.simulator = simulator
     }
@@ -92,7 +97,7 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
             checkedInAt: nil,
             remoteId: nil
         )
-        context.insert(ReservationRecord(reservation: reservation))
+        context.insert(ReservationRecord(reservation: reservation, ownerId: try currentAccountId()))
         try saveAndNotify()
         return try requireDetails(for: reservation)
     }
@@ -184,7 +189,8 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         guard let open = Availability.hours(item.venue.hours, on: dateKey) else { return [] }
         let offset = item.venue.utcOffsetMinutes
 
-        let own = try fetchRecords()
+        // Cihazdaki bütün hesapların rezervasyonları masayı doldurur.
+        let own = try fetchAllRecords()
             .filter { $0.venueId == item.venue.id && $0.id != excluding && $0.status.blocksTable }
             .compactMap { record -> BusyInterval? in
                 let start = VenueClock.localTime(of: record.startsAt, offsetMinutes: offset)
@@ -201,8 +207,22 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     // MARK: - Helpers
 
+    /// Oturum açmış hesabın rezervasyonları.
     private func fetchRecords() throws -> [ReservationRecord] {
+        let ownerId = try currentAccountId()
+        return try context.fetch(FetchDescriptor<ReservationRecord>(
+            predicate: #Predicate { $0.ownerId == ownerId },
+            sortBy: [SortDescriptor(\.startsAt)]
+        ))
+    }
+
+    private func fetchAllRecords() throws -> [ReservationRecord] {
         try context.fetch(FetchDescriptor<ReservationRecord>(sortBy: [SortDescriptor(\.startsAt)]))
+    }
+
+    private func currentAccountId() throws -> String {
+        guard let accountId = session.accountId else { throw AuthError.notSignedIn }
+        return accountId
     }
 
     private func requireRecord(_ id: String) throws -> ReservationRecord {

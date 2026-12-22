@@ -6,21 +6,19 @@
 import Foundation
 import SwiftData
 
-/// İlk açılışta örnek profili ve birkaç örnek rezervasyonu ekler.
+/// İlk açılışta örnek masa tercihlerini ve birkaç örnek rezervasyonu ekler.
 ///
-/// Yalnızca bir kez çalışır: profil kaydı varsa hiçbir şey yapmaz. Böylece
-/// kullanıcının yaptığı değişiklikler uygulama yeniden açıldığında korunur.
+/// Kayıtların sahibi yoktur; cihazda açılan ilk hesap bunları devralır
+/// (`SwiftDataAccountRepository.insert`). Sonraki hesaplar boş başlar.
+/// Yalnızca bir kez çalışır: cihazda herhangi bir kayıt varsa hiçbir şey yapmaz.
 enum SampleDataSeeder {
 
     static func seedIfNeeded(context: ModelContext, venues: [VenueWithTables], now: Date) {
-        let existing = (try? context.fetchCount(FetchDescriptor<ProfileRecord>())) ?? 0
+        let existing = ((try? context.fetchCount(FetchDescriptor<ProfileRecord>())) ?? 0)
+            + ((try? context.fetchCount(FetchDescriptor<AccountRecord>())) ?? 0)
         guard existing == 0 else { return }
 
-        context.insert(ProfileRecord(profile: Profile(
-            fullName: "Örnek Kullanıcı",
-            email: "ornek@nesto.example",
-            preferredFeatures: [.outlet, .quiet]
-        )))
+        context.insert(ProfileRecord(accountId: "", preferredFeatures: [.outlet, .quiet]))
 
         let offset = venues.first?.venue.utcOffsetMinutes ?? 180
         let today = VenueClock.localTime(of: now, offsetMinutes: offset).dateKey
@@ -48,7 +46,7 @@ enum SampleDataSeeder {
             make(3, "demli-sayfa-1", day: -6, from: 15, to: 17, .cancelled),
             make(4, "atolye-34-2", day: -11, from: 12, to: 14, .noShow)
         ]
-        samples.forEach { context.insert(ReservationRecord(reservation: $0)) }
+        samples.forEach { context.insert(ReservationRecord(reservation: $0, ownerId: "")) }
         try? context.save()
     }
 }

@@ -7,11 +7,14 @@ import Foundation
 
 // MARK: - Profile
 
+/// Oturum açmış hesap ve masa tercihleri.
 struct Profile: Hashable {
-    var fullName: String
-    var email: String
+    var account: UserAccount
     /// Seçilenlerin hepsine uyan masalar masa listesinde en üstte çıkar.
     var preferredFeatures: Set<TableFeature>
+
+    var fullName: String { account.fullName }
+    var email: String { account.email }
 }
 
 // MARK: - StudySummary

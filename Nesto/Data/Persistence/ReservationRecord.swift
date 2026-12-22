@@ -16,6 +16,8 @@ final class ReservationRecord {
     // MARK: - Properties
 
     @Attribute(.unique) var id: String
+    /// Rezervasyonu yapan hesap. Eski sürümden kalan kayıtlar boş kimlikle gelir.
+    var ownerId: String = ""
     var venueId: String
     var tableId: String
     var startsAt: Date
@@ -27,8 +29,9 @@ final class ReservationRecord {
 
     // MARK: - Init
 
-    init(reservation: Reservation) {
+    init(reservation: Reservation, ownerId: String) {
         id = reservation.id
+        self.ownerId = ownerId
         venueId = reservation.venueId
         tableId = reservation.tableId
         startsAt = reservation.startsAt

@@ -15,9 +15,10 @@ struct ReservationRepositoryTests {
     /// `ModelContext` kapsayıcısını güçlü tutmaz; test boyunca kapsayıcı burada yaşar.
     /// Swift Testing her test için yeni bir örnek oluşturduğundan testler birbirini etkilemez.
     private let container = PersistenceController.makeContainer(inMemory: true)
+    private let session = TestAuth.session(accountId: "hesap-a")
 
     private func makeRepository() -> SwiftDataReservationRepository {
-        SwiftDataReservationRepository(context: container.mainContext, venues: SampleVenues.all, simulator: OccupancySimulator())
+        SwiftDataReservationRepository(context: container.mainContext, session: session, venues: SampleVenues.all, simulator: OccupancySimulator())
     }
 
     /// Simülasyonun boş bıraktığı ilk iki saatlik aralık.
@@ -68,5 +69,22 @@ struct ReservationRepositoryTests {
 
         _ = try await repository.create(request, now: now)
         await #expect(throws: (any Error).self) { try await repository.create(request, now: now) }
+    }
+
+    @Test("Başka hesabın rezervasyonu listede görünmez ama masayı doldurur")
+    func accountsAreIsolated() async throws {
+        let repository = makeRepository()
+        let slot = try await freeSlot(in: repository)
+        let now = TestClock.date(9, on: "2026-12-21")
+        let start = TestClock.date(0).addingTimeInterval(TimeInterval(slot.start * 60))
+        let request = NewReservation(venueId: "satir-arasi", tableId: slot.table.id, startsAt: start, endsAt: start.addingTimeInterval(7_200))
+        _ = try await repository.create(request, now: now)
+
+        session.begin(accountId: "hesap-b")
+        #expect(try await repository.reservations(now: now).isEmpty)
+        await #expect(throws: RepositoryError.tableUnavailable) { try await repository.create(request, now: now) }
+
+        session.end()
+        await #expect(throws: AuthError.notSignedIn) { try await repository.reservations(now: now) }
     }
 }
