@@ -37,7 +37,7 @@ class AuthFormViewModel<R: PrivacyNoticeRoutable>: BaseViewModel<R> {
     // MARK: - Submitting
 
     /// Kimlik işlemini çalıştırır; aynı anda ikinci bir gönderime izin vermez.
-    func submit(_ operation: @escaping @MainActor (AuthServiceProtocol) async throws -> UserAccount) {
+    final func submit(_ operation: @escaping @MainActor (AuthServiceProtocol) async throws -> UserAccount) {
         guard !isSubmitting else { return }
         isSubmitting = true
         errorMessage = nil
