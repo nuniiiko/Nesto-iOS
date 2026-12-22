@@ -18,6 +18,6 @@ final class HomeRouter: BaseRouter, VenueDetailRoutable, TablesRoutable, CheckIn
         let router = HomeRouter(dependencies: dependencies)
         let viewModel = HomeViewModel(router: router)
         let contentView = HomeView(viewModel: viewModel)
-        return HomeViewController(contentView: contentView, viewModel: viewModel, title: "Nesto")
+        return HomeViewController(contentView: contentView, viewModel: viewModel, title: "Nesto", hidesNavigationBar: true)
     }
 }

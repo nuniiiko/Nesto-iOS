@@ -5,7 +5,7 @@
 
 import UIKit
 
-final class ProfileRouter: BaseRouter {
+final class ProfileRouter: BaseRouter, PrivacyNoticeRoutable {
 
     // MARK: - Module
 

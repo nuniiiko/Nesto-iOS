@@ -17,6 +17,7 @@ final class AppDependencies {
 
     let modelContainer: ModelContainer
     let client: ClientProtocol
+    let authService: AuthServiceProtocol
     let venueRepository: VenueRepositoryProtocol
     let reservationRepository: ReservationRepositoryProtocol
     let profileRepository: ProfileRepositoryProtocol
@@ -32,6 +33,7 @@ final class AppDependencies {
     init(
         modelContainer: ModelContainer,
         client: ClientProtocol,
+        authService: AuthServiceProtocol,
         venueRepository: VenueRepositoryProtocol,
         reservationRepository: ReservationRepositoryProtocol,
         profileRepository: ProfileRepositoryProtocol,
@@ -41,6 +43,7 @@ final class AppDependencies {
     ) {
         self.modelContainer = modelContainer
         self.client = client
+        self.authService = authService
         self.venueRepository = venueRepository
         self.reservationRepository = reservationRepository
         self.profileRepository = profileRepository
@@ -60,18 +63,29 @@ final class AppDependencies {
         SampleDataSeeder.seedIfNeeded(context: context, venues: venues, now: .now)
 
         let client = Client()
+        let session = SessionStore()
+        let reminderScheduler = NotificationReminderScheduler()
+        let authService = AuthService(
+            accounts: SwiftDataAccountRepository(context: context),
+            credentials: KeychainCredentialStore(),
+            session: session,
+            appleState: AppleIDStateChecker(),
+            reminderScheduler: reminderScheduler
+        )
         return AppDependencies(
             modelContainer: container,
             client: client,
+            authService: authService,
             venueRepository: SampleVenueRepository(venues: venues),
             reservationRepository: SwiftDataReservationRepository(
                 context: context,
+                session: session,
                 venues: venues,
                 simulator: OccupancySimulator()
             ),
-            profileRepository: SwiftDataProfileRepository(context: context),
+            profileRepository: SwiftDataProfileRepository(context: context, session: session),
             weatherService: WeatherService(client: client),
-            reminderScheduler: NotificationReminderScheduler(),
+            reminderScheduler: reminderScheduler,
             usesSampleData: true
         )
     }

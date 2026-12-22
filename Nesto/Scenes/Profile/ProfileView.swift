@@ -5,14 +5,16 @@
 
 import SwiftUI
 
-/// Kimlik, masa tercihleri, çalışma özeti ve bildirim izni.
+/// Kimlik, masa tercihleri, çalışma özeti, bildirim izni ve hesap işlemleri.
 struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
 
     // MARK: - Properties
 
     @ObservedObject var viewModel: ViewModel
     @State private var isEditingName = false
-    @State private var draftName = ""
+    @State private var draftFirstName = ""
+    @State private var draftLastName = ""
+    @State private var isConfirmingDeletion = false
 
     // MARK: - Body
 
@@ -33,11 +35,11 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
         }
         .background(NestoColor.background)
         .sheet(isPresented: $isEditingName) {
-            NameEditorView(name: $draftName) {
-                viewModel.saveName(draftName)
+            NameEditorView(firstName: $draftFirstName, lastName: $draftLastName) {
+                viewModel.saveName(firstName: draftFirstName, lastName: draftLastName)
                 isEditingName = false
             }
-            .presentationDetents([.height(240)])
+            .presentationDetents([.height(340)])
         }
         .alert(
             "Kaydedilemedi",
@@ -61,6 +63,7 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
                     StudySummaryView(summary: summary)
                 }
                 remindersRow
+                account(profile)
                 SampleDataNotice(
                     text: "Profil ve rezervasyonlar yalnızca bu telefonda saklanır.",
                     isVisible: viewModel.usesSampleData
@@ -92,7 +95,8 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
             }
             Spacer()
             Button("Düzenle") {
-                draftName = profile.fullName
+                draftFirstName = profile.account.firstName
+                draftLastName = profile.account.lastName
                 isEditingName = true
             }
             .nestoFont(.smallStrong)
@@ -138,6 +142,76 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
                 .nestoGlass(in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
             }
         }
+    }
+
+    private func account(_ profile: Profile) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
+            SectionHeader(title: "Hesap")
+            VStack(spacing: 0) {
+                accountRow(
+                    symbol: profile.account.provider == .apple ? "apple.logo" : "envelope",
+                    title: "Giriş yöntemi",
+                    value: profile.account.provider.title
+                )
+                Divider().overlay(NestoColor.line)
+                Button(action: viewModel.didTapPrivacyNotice) {
+                    accountRow(
+                        symbol: "doc.text",
+                        title: "KVKK Aydınlatma Metni",
+                        value: "Onay: \(profile.account.privacyNoticeAcceptedAt.formatted(date: .abbreviated, time: .omitted))",
+                        showsChevron: true
+                    )
+                }
+                .buttonStyle(.pressable)
+            }
+            .background(NestoColor.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+
+            NestoGlassGroup {
+                HStack(spacing: Spacing.snug) {
+                    NestoButton(title: "Çıkış yap", variant: .secondary, fillsWidth: true, action: viewModel.didTapSignOut)
+                    NestoButton(title: "Hesabı sil", variant: .danger, fillsWidth: true) {
+                        isConfirmingDeletion = true
+                    }
+                    // iPad'de ve iOS 26'da onay penceresi bu düğmeden açılır.
+                    .confirmationDialog(
+                        "Hesabın silinsin mi?",
+                        isPresented: $isConfirmingDeletion,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Hesabı kalıcı olarak sil", role: .destructive, action: viewModel.didConfirmDeleteAccount)
+                        Button("Vazgeç", role: .cancel) { }
+                    } message: {
+                        Text("Hesabın, rezervasyonların ve tercihlerin bu telefondan silinir. Bu işlem geri alınamaz.")
+                    }
+                }
+            }
+        }
+    }
+
+    private func accountRow(symbol: String, title: String, value: String, showsChevron: Bool = false) -> some View {
+        HStack(spacing: Spacing.snug) {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+                .foregroundStyle(NestoColor.primary)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: Spacing.half) {
+                Text(title)
+                    .nestoFont(.bodyStrong)
+                    .foregroundStyle(NestoColor.text)
+                Text(value)
+                    .nestoFont(.small)
+                    .foregroundStyle(NestoColor.textSecondary)
+            }
+            Spacer(minLength: 0)
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(NestoColor.textSecondary)
+            }
+        }
+        .padding(Spacing.three)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Helpers
@@ -195,28 +269,40 @@ private struct StudySummaryView: View {
 
 // MARK: - NameEditorView
 
-/// Ad düzenleme sayfası.
+/// Ad ve soyad düzenleme sayfası. Kayıt ekranındaki kurallar burada da geçerlidir.
 private struct NameEditorView: View {
 
-    @Binding var name: String
+    @Binding var firstName: String
+    @Binding var lastName: String
     let save: () -> Void
-    @FocusState private var isFocused: Bool
+    @FocusState private var isFirstNameFocused: Bool
+
+    private var firstNameError: String? {
+        firstName.isEmpty ? nil : CredentialValidator.nameError(firstName, field: "Ad")
+    }
+
+    private var lastNameError: String? {
+        lastName.isEmpty ? nil : CredentialValidator.nameError(lastName, field: "Soyad")
+    }
+
+    private var canSave: Bool {
+        CredentialValidator.nameError(firstName, field: "Ad") == nil
+            && CredentialValidator.nameError(lastName, field: "Soyad") == nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.three) {
             Text("Adın")
                 .nestoFont(.heading)
-            TextField("Ad soyad", text: $name)
-                .textContentType(.name)
+            AuthTextField(title: "Ad", text: $firstName, kind: .givenName, error: firstNameError)
+                .focused($isFirstNameFocused)
+            AuthTextField(title: "Soyad", text: $lastName, kind: .familyName, error: lastNameError)
                 .submitLabel(.done)
-                .focused($isFocused)
-                .padding(Spacing.snug)
-                .background(NestoColor.sunken, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-                .onSubmit(save)
+                .onSubmit { if canSave { save() } }
             NestoButton(title: "Kaydet", fillsWidth: true, action: save)
-                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(!canSave)
         }
         .padding(Spacing.three)
-        .onAppear { isFocused = true }
+        .onAppear { isFirstNameFocused = true }
     }
 }

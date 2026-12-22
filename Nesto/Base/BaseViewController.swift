@@ -29,6 +29,9 @@ class BaseViewController<Content: View, ViewModel: BaseViewModelProtocol>: UIHos
     /// Başlığın büyük mü yoksa satır içi mi gösterileceği.
     private let largeTitleDisplayMode: UINavigationItem.LargeTitleDisplayMode
 
+    /// Koyu masa sahnesiyle açılan ekranlarda (ana sayfa, giriş) navigation bar gizlenir.
+    private let hidesNavigationBar: Bool
+
     // MARK: - Init
 
     /// - Parameters:
@@ -37,15 +40,18 @@ class BaseViewController<Content: View, ViewModel: BaseViewModelProtocol>: UIHos
     ///   - title: Navigation bar başlığı.
     ///   - largeTitle: Sekmelerin kök ekranlarında büyük başlık kullanılır.
     ///   - hidesTabBar: Akış ekranlarında (detay, masa, saat) alt sekmeler gizlenir.
+    ///   - hidesNavigationBar: Ekran koyu bir sahneyle açılıyorsa bar gizlenir, durum çubuğu açık renk olur.
     init(
         contentView: Content,
         viewModel: ViewModel,
         title: String? = nil,
         largeTitle: Bool = false,
-        hidesTabBar: Bool = false
+        hidesTabBar: Bool = false,
+        hidesNavigationBar: Bool = false
     ) {
         self.viewModel = viewModel
         self.largeTitleDisplayMode = largeTitle ? .always : .never
+        self.hidesNavigationBar = hidesNavigationBar
         super.init(rootView: contentView)
         self.title = title
         self.hidesBottomBarWhenPushed = hidesTabBar
@@ -55,6 +61,12 @@ class BaseViewController<Content: View, ViewModel: BaseViewModelProtocol>: UIHos
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    // MARK: - Status Bar
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        hidesNavigationBar ? .lightContent : .default
     }
 
     // MARK: - Lifecycle
@@ -70,6 +82,17 @@ class BaseViewController<Content: View, ViewModel: BaseViewModelProtocol>: UIHos
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        if hidesNavigationBar {
+            navigationController?.setNavigationBarHidden(true, animated: animated)
+        }
         viewModel.viewWillAppear()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        // Sonraki ekran bar'ı görünür bulur.
+        if hidesNavigationBar {
+            navigationController?.setNavigationBarHidden(false, animated: animated)
+        }
     }
 }
