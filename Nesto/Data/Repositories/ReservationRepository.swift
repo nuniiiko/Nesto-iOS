@@ -24,6 +24,8 @@ protocol ReservationRepositoryProtocol: AnyObject {
     func checkIn(_ reservationId: String, at date: Date) async throws -> ReservationDetails
     /// Oturumu süresinden önce bitirir, cezasını işler ve masayı boşaltır.
     func endSession(_ reservationId: String, at date: Date) async throws -> ReservationDetails
+    /// Bir mekândaki bütün hesapların rezervasyonları (işletme paneli için). Kimin ayırdığı yer almaz.
+    func reservations(atVenue venueId: String, now: Date) async throws -> [ReservationDetails]
     func delete(_ reservationId: String) async throws
     func attachRemoteId(_ remoteId: Int, to reservationId: String) async throws
 }
@@ -43,7 +45,8 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     private let context: ModelContext
     private let session: SessionStore
-    private let venues: [String: VenueWithTables]
+    /// Mekânlar her kullanımda güncel kaynaktan okunur: yöneticinin eklediği mekân hemen rezerve edilebilir.
+    private let venueProvider: () -> [VenueWithTables]
     private let simulator: OccupancySimulator
     private let changeSubject = PassthroughSubject<Void, Never>()
 
@@ -53,11 +56,20 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     // MARK: - Init
 
-    init(context: ModelContext, session: SessionStore, venues: [VenueWithTables], simulator: OccupancySimulator) {
+    init(context: ModelContext, session: SessionStore, venueProvider: @escaping () -> [VenueWithTables], simulator: OccupancySimulator) {
         self.context = context
         self.session = session
-        self.venues = Dictionary(uniqueKeysWithValues: venues.map { ($0.venue.id, $0) })
+        self.venueProvider = venueProvider
         self.simulator = simulator
+    }
+
+    /// Sabit mekân listesiyle (testler ve önizlemeler).
+    convenience init(context: ModelContext, session: SessionStore, venues: [VenueWithTables], simulator: OccupancySimulator) {
+        self.init(context: context, session: session, venueProvider: { venues }, simulator: simulator)
+    }
+
+    private var venues: [String: VenueWithTables] {
+        Dictionary(venueProvider().map { ($0.venue.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     // MARK: - Read
@@ -147,6 +159,17 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         record.status = .completed
         try saveAndNotify()
         return try requireDetails(for: record.reservation)
+    }
+
+    func reservations(atVenue venueId: String, now: Date) async throws -> [ReservationDetails] {
+        // Yalnızca okunur: durumlar kaydedilmeden, o anki kurala göre hesaplanır.
+        try fetchAllRecords()
+            .filter { $0.venueId == venueId }
+            .compactMap { record in
+                var reservation = record.reservation
+                reservation.status = ReservationRules.resolvedStatus(of: reservation, now: now)
+                return details(for: reservation)
+            }
     }
 
     func delete(_ reservationId: String) async throws {

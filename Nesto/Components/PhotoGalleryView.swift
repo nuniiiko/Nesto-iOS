@@ -13,6 +13,16 @@ struct PhotoGalleryView: View {
     @State private var selection = 0
 
     var body: some View {
+        if photos.isEmpty {
+            // Yöneticinin eklediği mekânların henüz görseli yok.
+            VenuePhotoPlaceholder()
+                .aspectRatio(0.9, contentMode: .fit)
+        } else {
+            gallery
+        }
+    }
+
+    private var gallery: some View {
         TabView(selection: $selection) {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 Image(photo.assetName)
