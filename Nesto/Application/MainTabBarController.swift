@@ -22,8 +22,7 @@ enum MainTab: Int, CaseIterable {
     case discover
     case reservations
     case profile
-    /// Yalnızca yönetici ("Yönetim") ve işletme sahibi ("İşletmem") görür. En sonda olduğu için
-    /// diğer sekmelerin sırası değişmez.
+    /// Yalnızca yönetici ("Yönetim") ve işletme sahibi ("İşletmem") görür.
     case management
 
     var title: String {
@@ -49,14 +48,25 @@ enum MainTab: Int, CaseIterable {
     var selectedSymbolName: String {
         self == .discover ? symbolName : symbolName + ".fill"
     }
+
+    /// Her rolün kendi arayüzü vardır: işletme sahibi ve yönetici masa ayırtma ekranlarını görmez.
+    static func tabs(for role: AccountRole) -> [MainTab] {
+        switch role {
+        case .user: return [.home, .discover, .reservations, .profile]
+        case .owner, .admin: return [.management, .profile]
+        }
+    }
 }
 
 // MARK: - MainTabBarController
 
-/// Dört sekmeyi kurar. Her sekme kendi navigation stack'ine sahiptir.
+/// Oturum açan hesabın rolüne göre sekmeleri kurar. Her sekme kendi navigation stack'ine sahiptir.
 final class MainTabBarController: UITabBarController, TabNavigating {
 
     // MARK: - Properties
+
+    /// Bu oturumdaki sekmeler, sekme çubuğundaki sırayla.
+    private let mainTabs: [MainTab]
 
     /// Ana sayfadan filtreyle gelindiğinde Keşfet ekranına filtreyi iletmek için.
     private weak var discoverInput: DiscoverModuleInput?
@@ -64,27 +74,32 @@ final class MainTabBarController: UITabBarController, TabNavigating {
     // MARK: - Init
 
     init(dependencies: AppDependencies) {
-        super.init(nibName: nil, bundle: nil)
-
-        let discover = DiscoverRouter.createModule(dependencies: dependencies)
-        discoverInput = discover.input
-
-        var roots: [MainTab: UIViewController] = [
-            .home: HomeRouter.createModule(dependencies: dependencies),
-            .discover: discover.viewController,
-            .reservations: ReservationsRouter.createModule(dependencies: dependencies),
-            .profile: ProfileRouter.createModule(dependencies: dependencies)
-        ]
-
         // Sekmeler her oturumda yeniden kurulur; rol oturum açan hesaptan okunur.
         let role = dependencies.authService.currentAccount?.role ?? .user
-        switch role {
-        case .admin: roots[.management] = AdminPanelRouter.createModule(dependencies: dependencies)
-        case .owner: roots[.management] = OwnerPanelRouter.createModule(dependencies: dependencies)
-        case .user: break
+        mainTabs = MainTab.tabs(for: role)
+        super.init(nibName: nil, bundle: nil)
+
+        var roots: [MainTab: UIViewController] = [:]
+        for tab in mainTabs {
+            switch tab {
+            case .home:
+                roots[tab] = HomeRouter.createModule(dependencies: dependencies)
+            case .discover:
+                let discover = DiscoverRouter.createModule(dependencies: dependencies)
+                discoverInput = discover.input
+                roots[tab] = discover.viewController
+            case .reservations:
+                roots[tab] = ReservationsRouter.createModule(dependencies: dependencies)
+            case .profile:
+                roots[tab] = ProfileRouter.createModule(dependencies: dependencies)
+            case .management:
+                roots[tab] = role == .admin
+                    ? AdminPanelRouter.createModule(dependencies: dependencies)
+                    : OwnerPanelRouter.createModule(dependencies: dependencies)
+            }
         }
 
-        viewControllers = MainTab.allCases.compactMap { tab in
+        viewControllers = mainTabs.compactMap { tab in
             guard let root = roots[tab] else { return nil }
             let navigationController = NestoNavigationController(rootViewController: root)
             let isOwnerPanel = tab == .management && role == .owner
@@ -118,8 +133,9 @@ final class MainTabBarController: UITabBarController, TabNavigating {
     /// Sekmeyi seçer ve o sekmenin stack'ini köküne döndürür.
     private func select(_ tab: MainTab) {
         // Mevcut sekmede açık akış (detay > masa > saat) varsa kapatılır.
+        guard let index = mainTabs.firstIndex(of: tab) else { return }
         (selectedViewController as? UINavigationController)?.popToRootViewController(animated: false)
-        selectedIndex = tab.rawValue
+        selectedIndex = index
         (selectedViewController as? UINavigationController)?.popToRootViewController(animated: false)
     }
 }

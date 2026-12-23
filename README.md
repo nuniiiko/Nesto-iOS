@@ -31,9 +31,9 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 | Giriş yap | `Scenes/Login` | E-posta ve şifreyle ya da Apple ile giriş |
 | Kayıt ol | `Scenes/SignUp` | Ad, soyad, e-posta, şifre kuralları, KVKK onayı; Apple ile kayıt |
 | Aydınlatma Metni | `Scenes/PrivacyNotice` | KVKK aydınlatma metni; kayıttan açılınca "Okudum, anladım" |
-| Yönetim (yönetici) | `Scenes/AdminPanel` | Firmalar, giriş kodları, firmaya işletme sahibi atama |
-| Firma ekle (yönetici) | `Scenes/AddVenue` | Ad, semt, tür, çalışma saatleri, masa sayısı ve özellikleri, sahip e-postası |
-| İşletmem (işletme sahibi) | `Scenes/OwnerPanel` | Kendi mekânının bugünkü rezervasyonları, durumları ve sayaç; kimin ayırdığı gösterilmez |
+| Yönetim (yönetici) | `Scenes/AdminPanel` | Firmalar, giriş kodları, firma düzenleme ve silme, işletme sahibi atama |
+| Firma ekle / düzenle | `Scenes/AddVenue` | Ad, semt, tür, çalışma saatleri; eklerken masa sayısı, özellikleri ve sahip e-postası |
+| İşletmem (işletme sahibi) | `Scenes/OwnerPanel` | Kendi mekânının bugünkü rezervasyonları, durumları ve sayaç (kimin ayırdığı gösterilmez); firmayı düzenleme ve silme |
 
 ## 3. Ödev gereksinimleri nerede karşılanıyor
 
@@ -134,8 +134,15 @@ protokolü uygulayan sınıf değişir, ekranlar değişmez.
 
 ### Roller ve yönetici hesabı
 
-Üç rol vardır: **kullanıcı**, **işletme sahibi** ve **yönetici**. Yönetim paneli web'de değil,
-uygulamanın içindedir: yönetici hesabıyla giriş yapınca alt çubukta **Yönetim** sekmesi çıkar.
+Üç rol vardır: **kullanıcı**, **işletme sahibi** ve **yönetici**. Giriş ekranının üstünde
+**Kullanıcı / İşletme / Yönetici** seçimi vardır; her hesap yalnızca kendi rolünün girişinden girer.
+Yönetim paneli web'de değil, uygulamanın içindedir.
+
+| Rol | Sekmeler | Yapabildikleri |
+|---|---|---|
+| Kullanıcı | Ana sayfa, Keşfet, Rezervasyonlar, Profil | Masa seçer, rezervasyon yapar, QR ile giriş yapar |
+| İşletme sahibi | İşletmem, Profil | Kendi firmasının bugünkü rezervasyonlarını görür, firmasını düzenler ve siler |
+| Yönetici | Yönetim, Profil | Firma ekler, her firmayı düzenler ve siler, sahip atar |
 
 | | |
 |---|---|
@@ -146,7 +153,11 @@ uygulamanın içindedir: yönetici hesabıyla giriş yapınca alt çubukta **Yö
   Kodda şifrenin kendisi değil, yalnızca PBKDF2 özeti vardır. Şifre yalnızca bu README'de, ekip için yazılıdır.
 - Kayıt olan herkes **kullanıcı**dır; yeni yönetici açılamaz. Önceki sürümde yönetici olmuş hesaplar
   açılışta kullanıcıya, bir mekânın sahibiyse işletme sahibine döner.
-- Yönetici bir firmaya sahip e-postası atayınca o hesap **işletme sahibi** olur ve **İşletmem** sekmesini görür.
+- Yönetici bir firmaya sahip e-postası atayınca o hesap **işletme sahibi** olur; bundan sonra
+  **İşletme** girişinden girer. İşletme sahibi ve yönetici masa seçme ekranlarını görmez.
+- Firma düzenlemede ad, semt, adres, tür ve saatler değişir; masalar, kat planı ve giriş kodu korunur.
+- Yaklaşan ya da süren rezervasyonu olan firma silinemez. Silinen firma listelerden kalkar,
+  geçmiş rezervasyon kayıtları silinir; kaydı tutulduğu için örnek firma bir sonraki açılışta geri gelmez.
 - Yetki ekranda değil servis katmanında (`Services/Admin/VenueManagementService.swift`) denetlenir;
   rol her işlemde veritabanından yeniden okunur.
 
