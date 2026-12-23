@@ -31,6 +31,9 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 | Giriş yap | `Scenes/Login` | E-posta ve şifreyle ya da Apple ile giriş |
 | Kayıt ol | `Scenes/SignUp` | Ad, soyad, e-posta, şifre kuralları, KVKK onayı; Apple ile kayıt |
 | Aydınlatma Metni | `Scenes/PrivacyNotice` | KVKK aydınlatma metni; kayıttan açılınca "Okudum, anladım" |
+| Yönetim (yönetici) | `Scenes/AdminPanel` | Firmalar, giriş kodları, firmaya işletme sahibi atama |
+| Firma ekle (yönetici) | `Scenes/AddVenue` | Ad, semt, tür, çalışma saatleri, masa sayısı ve özellikleri, sahip e-postası |
+| İşletmem (işletme sahibi) | `Scenes/OwnerPanel` | Kendi mekânının bugünkü rezervasyonları, durumları ve sayaç; kimin ayırdığı gösterilmez |
 
 ## 3. Ödev gereksinimleri nerede karşılanıyor
 
@@ -128,6 +131,24 @@ protokolü uygulayan sınıf değişir, ekranlar değişmez.
   Profilden **hesap silinebilir** (KVKK m.11 ve App Store kuralı 5.1.1(v)): hesap, rezervasyonlar,
   tercihler, şifre özeti ve bekleyen hatırlatıcılar silinir. Aydınlatma metni bir ders projesi için
   hazırlanmış taslaktır; gerçek bir hizmette hukukçu onayından geçmelidir.
+
+### Roller ve yönetici hesabı
+
+Üç rol vardır: **kullanıcı**, **işletme sahibi** ve **yönetici**. Yönetim paneli web'de değil,
+uygulamanın içindedir: yönetici hesabıyla giriş yapınca alt çubukta **Yönetim** sekmesi çıkar.
+
+| | |
+|---|---|
+| Yönetici e-postası | `yonetici@nesto.app` |
+| Yönetici şifresi | `NestoPanel!5602` |
+
+- Yönetici hesabı kodda tanımlıdır (`Domain/Auth/AdminAccount.swift`) ve her açılışta hazırlanır.
+  Kodda şifrenin kendisi değil, yalnızca PBKDF2 özeti vardır. Şifre yalnızca bu README'de, ekip için yazılıdır.
+- Kayıt olan herkes **kullanıcı**dır; yeni yönetici açılamaz. Önceki sürümde yönetici olmuş hesaplar
+  açılışta kullanıcıya, bir mekânın sahibiyse işletme sahibine döner.
+- Yönetici bir firmaya sahip e-postası atayınca o hesap **işletme sahibi** olur ve **İşletmem** sekmesini görür.
+- Yetki ekranda değil servis katmanında (`Services/Admin/VenueManagementService.swift`) denetlenir;
+  rol her işlemde veritabanından yeniden okunur.
 
 > **Apple ile giriş için not:** Bu özellik yalnızca ücretli Apple Developer hesabıyla imzalanan
 > uygulamada uçtan uca çalışır. Simülatör derlemesinde yetki (`Nesto.entitlements`) eklidir ve
