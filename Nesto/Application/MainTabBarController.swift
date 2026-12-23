@@ -16,13 +16,13 @@ protocol TabNavigating: AnyObject {
 
 // MARK: - MainTab
 
-/// Uygulamanın sekmeleri. Sıra, sekme çubuğundaki sıradır.
-enum MainTab: Int, CaseIterable {
+/// Uygulamanın sekmeleri. Hangilerinin görüneceğini `visible(for:)` belirler.
+enum MainTab: CaseIterable {
     case home
     case discover
     case reservations
     case profile
-    /// Yalnızca yönetici ("Yönetim") ve işletme sahibi ("İşletmem") görür.
+    /// Yönetici için "Yönetim", işletme sahibi için "İşletmem".
     case management
 
     var title: String {
@@ -49,8 +49,8 @@ enum MainTab: Int, CaseIterable {
         self == .discover ? symbolName : symbolName + ".fill"
     }
 
-    /// Her rolün kendi arayüzü vardır: işletme sahibi ve yönetici masa ayırtma ekranlarını görmez.
-    static func tabs(for role: AccountRole) -> [MainTab] {
+    /// Rolün gördüğü sekmeler, soldan sağa. Masa ayırtma ekranları yalnızca kullanıcılar içindir.
+    static func visible(for role: AccountRole) -> [MainTab] {
         switch role {
         case .user: return [.home, .discover, .reservations, .profile]
         case .owner, .admin: return [.management, .profile]
@@ -65,8 +65,8 @@ final class MainTabBarController: UITabBarController, TabNavigating {
 
     // MARK: - Properties
 
-    /// Bu oturumdaki sekmeler, sekme çubuğundaki sırayla.
-    private let mainTabs: [MainTab]
+    /// Sekme çubuğundaki sırayla bu oturumun sekmeleri.
+    private let visibleTabs: [MainTab]
 
     /// Ana sayfadan filtreyle gelindiğinde Keşfet ekranına filtreyi iletmek için.
     private weak var discoverInput: DiscoverModuleInput?
@@ -74,33 +74,13 @@ final class MainTabBarController: UITabBarController, TabNavigating {
     // MARK: - Init
 
     init(dependencies: AppDependencies) {
-        // Sekmeler her oturumda yeniden kurulur; rol oturum açan hesaptan okunur.
+        // Sekmeler her oturumda ve rol değiştiğinde yeniden kurulur; rol oturum açan hesaptan okunur.
         let role = dependencies.authService.currentAccount?.role ?? .user
-        mainTabs = MainTab.tabs(for: role)
+        visibleTabs = MainTab.visible(for: role)
         super.init(nibName: nil, bundle: nil)
 
-        var roots: [MainTab: UIViewController] = [:]
-        for tab in mainTabs {
-            switch tab {
-            case .home:
-                roots[tab] = HomeRouter.createModule(dependencies: dependencies)
-            case .discover:
-                let discover = DiscoverRouter.createModule(dependencies: dependencies)
-                discoverInput = discover.input
-                roots[tab] = discover.viewController
-            case .reservations:
-                roots[tab] = ReservationsRouter.createModule(dependencies: dependencies)
-            case .profile:
-                roots[tab] = ProfileRouter.createModule(dependencies: dependencies)
-            case .management:
-                roots[tab] = role == .admin
-                    ? AdminPanelRouter.createModule(dependencies: dependencies)
-                    : OwnerPanelRouter.createModule(dependencies: dependencies)
-            }
-        }
-
-        viewControllers = mainTabs.compactMap { tab in
-            guard let root = roots[tab] else { return nil }
+        viewControllers = visibleTabs.map { tab in
+            let root = makeRoot(for: tab, role: role, dependencies: dependencies)
             let navigationController = NestoNavigationController(rootViewController: root)
             let isOwnerPanel = tab == .management && role == .owner
             navigationController.tabBarItem = UITabBarItem(
@@ -130,10 +110,29 @@ final class MainTabBarController: UITabBarController, TabNavigating {
 
     // MARK: - Helpers
 
-    /// Sekmeyi seçer ve o sekmenin stack'ini köküne döndürür.
+    private func makeRoot(for tab: MainTab, role: AccountRole, dependencies: AppDependencies) -> UIViewController {
+        switch tab {
+        case .home:
+            return HomeRouter.createModule(dependencies: dependencies)
+        case .discover:
+            let discover = DiscoverRouter.createModule(dependencies: dependencies)
+            discoverInput = discover.input
+            return discover.viewController
+        case .reservations:
+            return ReservationsRouter.createModule(dependencies: dependencies)
+        case .profile:
+            return ProfileRouter.createModule(dependencies: dependencies)
+        case .management:
+            return role == .admin
+                ? AdminPanelRouter.createModule(dependencies: dependencies)
+                : OwnerPanelRouter.createModule(dependencies: dependencies)
+        }
+    }
+
+    /// Sekmeyi seçer ve o sekmenin stack'ini köküne döndürür. Bu rolde görünmeyen sekme yok sayılır.
     private func select(_ tab: MainTab) {
+        guard let index = visibleTabs.firstIndex(of: tab) else { return }
         // Mevcut sekmede açık akış (detay > masa > saat) varsa kapatılır.
-        guard let index = mainTabs.firstIndex(of: tab) else { return }
         (selectedViewController as? UINavigationController)?.popToRootViewController(animated: false)
         selectedIndex = index
         (selectedViewController as? UINavigationController)?.popToRootViewController(animated: false)

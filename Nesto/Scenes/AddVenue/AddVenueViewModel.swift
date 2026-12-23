@@ -10,7 +10,7 @@ import Foundation
 
 protocol AddVenueViewModelInterface: BaseViewModelProtocol {
     var draft: VenueDraft { get set }
-    /// Düzenlemede masalar ve sahip değişmez; form bu bölümleri göstermez.
+    /// Düzenlemede masalar ve sahip bölümü gösterilmez.
     var isEditing: Bool { get }
     var isSaving: Bool { get }
     var errorMessage: String? { get set }
@@ -32,19 +32,22 @@ final class AddVenueViewModel: BaseViewModel<AddVenueRouter>, AddVenueViewModelI
     @Published private(set) var isSaving = false
     @Published var errorMessage: String?
 
-    /// Düzenlenen mekânın kimliği; yeni firma eklenirken `nil`.
-    private let editingVenueId: String?
-    var isEditing: Bool { editingVenueId != nil }
+    var validationMessage: String? { draft.validationError }
+
+    // MARK: - Properties
+
+    /// Düzenlenen firmanın kimliği; yeni firma eklenirken `nil`.
+    private let editedVenueId: String?
+
+    var isEditing: Bool { editedVenueId != nil }
 
     // MARK: - Init
 
-    init(router: AddVenueRouter, editing: VenueWithTables? = nil) {
-        draft = editing.map(VenueDraft.init(editing:)) ?? VenueDraft()
-        editingVenueId = editing?.venue.id
+    init(router: AddVenueRouter, editing item: VenueWithTables? = nil) {
+        draft = item.map { VenueDraft(editing: $0) } ?? VenueDraft()
+        editedVenueId = item?.venue.id
         super.init(router: router)
     }
-
-    var validationMessage: String? { draft.validationError }
 
     // MARK: - Actions
 
@@ -60,12 +63,12 @@ final class AddVenueViewModel: BaseViewModel<AddVenueRouter>, AddVenueViewModelI
         guard !isSaving, validationMessage == nil else { return }
         isSaving = true
         let draft = draft
-        let editingVenueId = editingVenueId
+        let editedVenueId = editedVenueId
         let management = dependencies.management
         Task { [weak self] in
             do {
-                if let editingVenueId {
-                    _ = try await management.updateVenue(editingVenueId, with: draft)
+                if let editedVenueId {
+                    try await management.updateVenue(editedVenueId, with: draft)
                 } else {
                     _ = try await management.addVenue(draft)
                 }

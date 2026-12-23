@@ -12,10 +12,10 @@ protocol OwnerPanelViewModelInterface: BaseViewModelProtocol {
     var state: ViewState<[OwnedVenue]> { get }
     var now: Date { get }
     var errorMessage: String? { get set }
-    func refresh() async
-    func retry()
     func didTapEdit(_ venue: OwnedVenue)
     func didConfirmDelete(_ venue: OwnedVenue)
+    func refresh() async
+    func retry()
 }
 
 // MARK: - OwnerPanelViewModel
@@ -47,27 +47,30 @@ final class OwnerPanelViewModel: BaseViewModel<OwnerPanelRouter>, OwnerPanelView
 
     // MARK: - Actions
 
-    func refresh() async {
-        await reload(showsLoading: false).value
-    }
-
-    func retry() {
-        reload(showsLoading: true)
-    }
-
     func didTapEdit(_ venue: OwnedVenue) {
         router.presentEditVenue(venue.item)
     }
 
     func didConfirmDelete(_ venue: OwnedVenue) {
         let management = dependencies.management
+        let authService = dependencies.authService
         Task { [weak self] in
             do {
-                try await management.deleteVenue(venue.id, now: Date())
+                try await management.deleteVenue(venue.id)
+                // Son firmasını silen hesap kullanıcıya döner; sekmeler buna göre yeniden kurulur.
+                authService.refreshAccount()
             } catch {
                 self?.errorMessage = Self.message(for: error)
             }
         }
+    }
+
+    func refresh() async {
+        await reload(showsLoading: false).value
+    }
+
+    func retry() {
+        reload(showsLoading: true)
     }
 
     // MARK: - Loading

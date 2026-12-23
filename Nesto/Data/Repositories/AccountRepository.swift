@@ -21,6 +21,8 @@ protocol AccountRepositoryProtocol: AnyObject {
 
     /// Hesaba ait, henüz başlamamış ya da sürmekte olan rezervasyonların kimlikleri (hatırlatıcılar için).
     func activeReservationIds(of accountId: String) throws -> [String]
+    /// Hesabın yaklaşan ya da süren rezervasyonu var mı? Durumlar o anki kurala göre hesaplanır.
+    func hasActiveReservations(_ accountId: String, now: Date) throws -> Bool
     /// Hesabı, rezervasyonlarını ve tercihlerini kalıcı olarak siler (KVKK: silme hakkı).
     func deleteAccount(_ accountId: String) throws
     func setRole(_ role: AccountRole, of accountId: String) throws
@@ -99,6 +101,12 @@ final class SwiftDataAccountRepository: AccountRepositoryProtocol {
         try reservations(of: accountId).filter(\.status.blocksTable).map(\.id)
     }
 
+    func hasActiveReservations(_ accountId: String, now: Date) throws -> Bool {
+        try reservations(of: accountId).contains {
+            ReservationRules.resolvedStatus(of: $0.reservation, now: now).blocksTable
+        }
+    }
+
     func setRole(_ role: AccountRole, of accountId: String) throws {
         try requireRecord(accountId).role = role
         try context.save()
@@ -118,7 +126,8 @@ final class SwiftDataAccountRepository: AccountRepositoryProtocol {
 
         // Önceki sürümde yönetici olmuş hesaplar geri alınır; mekân sahibiyse işletme sahibi olur.
         let owners = Set(try context.fetch(FetchDescriptor<VenueRecord>()).compactMap(\.ownerAccountId))
-        for other in try context.fetch(FetchDescriptor<AccountRecord>()) where other.id != record.id && other.role == .admin {
+        // Mekânı kalmamış işletme sahipleri de kullanıcıya döner; yoksa boş bir panelde kalırlardı.
+        for other in try context.fetch(FetchDescriptor<AccountRecord>()) where other.id != record.id && other.role != .user {
             other.role = owners.contains(other.id) ? .owner : .user
         }
         try context.save()
