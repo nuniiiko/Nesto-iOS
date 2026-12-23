@@ -19,6 +19,7 @@ protocol RouterProtocol: AnyObject {
     func present(to destination: UIViewController)
     func pop()
     func popToRoot()
+    func replaceStack(with destination: UIViewController)
     func dismiss()
 }
 
@@ -64,6 +65,11 @@ class BaseRouter: RouterProtocol {
     /// Navigation stack'in ilk ekranına döner.
     func popToRoot() {
         viewController?.navigationController?.popToRootViewController(animated: true)
+    }
+
+    /// Navigation stack'i tek bir ekranla değiştirir; tamamlanan adıma geri dönülemez.
+    func replaceStack(with destination: UIViewController) {
+        viewController?.navigationController?.setViewControllers([destination], animated: true)
     }
 
     /// Modal olarak açılmış ekranı kapatır.

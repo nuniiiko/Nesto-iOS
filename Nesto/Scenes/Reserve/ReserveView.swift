@@ -91,6 +91,10 @@ struct ReserveView<ViewModel: ReserveViewModelInterface>: View {
                 }
 
                 timeSection
+
+                Text(EarlyLeavePolicy.explanation)
+                    .nestoFont(.small)
+                    .foregroundStyle(NestoColor.textSecondary)
             }
             .padding(Spacing.three)
         }

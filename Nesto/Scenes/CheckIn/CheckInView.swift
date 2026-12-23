@@ -146,12 +146,11 @@ struct CheckInView<ViewModel: CheckInViewModelInterface>: View {
                 Text("Hoş geldin, masan seni bekliyor.")
                     .nestoFont(.title)
                     .foregroundStyle(NestoColor.text)
-                Text("Giriş kaydedildi. İyi çalışmalar!")
+                Text("Süren başladı, oturumun açılıyor.")
                     .nestoFont(.body)
                     .foregroundStyle(NestoColor.textSecondary)
             }
             ReservationTicketView(details: details, now: viewModel.now)
-            NestoButton(title: "Tamam", fillsWidth: true, action: viewModel.didTapClose)
         }
     }
 

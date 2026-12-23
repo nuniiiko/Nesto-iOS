@@ -41,6 +41,45 @@ enum ReservationRules {
             && now <= reservation.startsAt.addingTimeInterval(arrivalTolerance)
     }
 
+    /// Yalnızca QR ile başlamış ve süresi dolmamış oturum erken bitirilebilir.
+    static func canEndSession(_ reservation: Reservation, now: Date) -> Bool {
+        reservation.status == .checkedIn && now < reservation.endsAt
+    }
+
+    // MARK: - Countdown
+
+    /// Rezervasyonun sayacı. Kapanmış rezervasyonda `nil`.
+    static func countdown(of reservation: Reservation, now: Date) -> ReservationCountdown? {
+        switch reservation.status {
+        case .pending, .confirmed:
+            let deadline = reservation.startsAt.addingTimeInterval(arrivalTolerance)
+            if now < reservation.startsAt { return .untilStart(reservation.startsAt.timeIntervalSince(now)) }
+            return now < deadline ? .untilCheckInCloses(deadline.timeIntervalSince(now)) : nil
+        case .checkedIn:
+            return now < reservation.endsAt ? .untilEnd(reservation.endsAt.timeIntervalSince(now)) : nil
+        case .completed, .cancelled, .noShow:
+            return nil
+        }
+    }
+
+    /// Bir rezervasyonun durumunun ya da izinlerinin değişeceği en yakın an.
+    /// Açık ekranlar o anda kendini tazeler; saniyede bir veri okumaya gerek kalmaz.
+    static func nextChange(in reservations: [ReservationDetails], now: Date) -> Date? {
+        reservations
+            .filter { $0.status.blocksTable }
+            .flatMap { details -> [Date] in
+                let reservation = details.reservation
+                return [
+                    reservation.startsAt.addingTimeInterval(-earlyCheckIn),
+                    reservation.startsAt,
+                    reservation.startsAt.addingTimeInterval(arrivalTolerance),
+                    reservation.endsAt
+                ]
+            }
+            .filter { $0 > now }
+            .min()
+    }
+
     // MARK: - Lifecycle
 
     /// Zamanın geçmesiyle değişmesi gereken durum.

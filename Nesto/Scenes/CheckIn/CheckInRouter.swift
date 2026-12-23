@@ -38,6 +38,11 @@ final class CheckInRouter: BaseRouter {
         dismiss()
     }
 
+    /// Giriş tamamlandı: aynı pencerede tarayıcının yerini oturum ekranı alır.
+    func showDeskSession(reservationId: String) {
+        replaceStack(with: DeskSessionRouter.createModule(dependencies: dependencies, reservationId: reservationId))
+    }
+
     func openSystemSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)

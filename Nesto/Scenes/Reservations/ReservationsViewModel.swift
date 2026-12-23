@@ -19,6 +19,7 @@ protocol ReservationsViewModelInterface: BaseViewModelProtocol {
     func canCheckIn(_ details: ReservationDetails) -> Bool
 
     func didTapCheckIn()
+    func didTapSession(_ details: ReservationDetails)
     func didTapReschedule(_ details: ReservationDetails)
     func didTapVenue(_ details: ReservationDetails)
     func requestCancel(_ details: ReservationDetails)
@@ -70,6 +71,10 @@ final class ReservationsViewModel: BaseViewModel<ReservationsRouter>, Reservatio
 
     func didTapCheckIn() {
         router.presentCheckIn()
+    }
+
+    func didTapSession(_ details: ReservationDetails) {
+        router.presentDeskSession(reservationId: details.id)
     }
 
     func didTapReschedule(_ details: ReservationDetails) {
@@ -133,7 +138,12 @@ final class ReservationsViewModel: BaseViewModel<ReservationsRouter>, Reservatio
         let now = self.now
         let repository = dependencies.reservationRepository
         return load(showsLoading: showsLoading, { try await repository.reservations(now: now) }) { [weak self] state in
-            self?.state = state.map { ReservationRules.split($0, now: now) }
+            guard let self else { return }
+            self.state = state.map { ReservationRules.split($0, now: now) }
+            // Giriş açıldığında ya da süre bittiğinde butonlar kendiliğinden değişir.
+            self.schedule(at: ReservationRules.nextChange(in: state.value ?? [], now: now)) { [weak self] in
+                self?.reload(showsLoading: false)
+            }
         }
     }
 }

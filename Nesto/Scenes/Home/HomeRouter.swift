@@ -9,7 +9,7 @@ import UIKit
 ///
 /// Gidebileceği ekranları protokollerle kazanır (`VenueDetailRoutable`, `TablesRoutable`...);
 /// geçişlerin kodu o ekranların router dosyalarında bir kez yazılıdır.
-final class HomeRouter: BaseRouter, VenueDetailRoutable, TablesRoutable, CheckInRoutable, TabRoutable {
+final class HomeRouter: BaseRouter, VenueDetailRoutable, TablesRoutable, CheckInRoutable, DeskSessionRoutable, TabRoutable {
 
     // MARK: - Module
 

@@ -5,7 +5,7 @@
 
 import UIKit
 
-final class ReservationsRouter: BaseRouter, ReserveRoutable, VenueDetailRoutable, CheckInRoutable, TabRoutable {
+final class ReservationsRouter: BaseRouter, ReserveRoutable, VenueDetailRoutable, CheckInRoutable, DeskSessionRoutable, TabRoutable {
 
     // MARK: - Module
 

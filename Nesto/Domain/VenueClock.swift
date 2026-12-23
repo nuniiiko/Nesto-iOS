@@ -112,4 +112,19 @@ nonisolated enum TimeText {
         let day = 24 * 60
         return minutes < day ? duration(minutes) : "\((minutes + day / 2) / day) gün"
     }
+
+    /// Sayaç: "1:23:45", bir saatten azsa "23:45", bir günden uzunsa "2 gün".
+    static func countdown(_ interval: TimeInterval) -> String {
+        let seconds = max(0, Int(interval.rounded(.up)))
+        let (hours, minutes, rest) = (seconds / 3600, seconds / 60 % 60, seconds % 60)
+        if hours >= 24 { return waitingTime(seconds / 60) }
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, rest)
+            : String(format: "%02d:%02d", minutes, rest)
+    }
+
+    /// "40 TL".
+    static func price(_ lira: Int) -> String {
+        "\(lira) TL"
+    }
 }

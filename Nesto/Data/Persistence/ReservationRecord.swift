@@ -26,6 +26,9 @@ final class ReservationRecord {
     var createdAt: Date
     var checkedInAt: Date?
     var remoteId: Int?
+    // Sonradan eklenen alanlar isteğe bağlıdır; eski kayıtlar SwiftData'nın hafif geçişiyle açılır.
+    var endedAt: Date?
+    var earlyLeaveFee: Int?
 
     // MARK: - Init
 
@@ -40,6 +43,8 @@ final class ReservationRecord {
         createdAt = reservation.createdAt
         checkedInAt = reservation.checkedInAt
         remoteId = reservation.remoteId
+        endedAt = reservation.endedAt
+        earlyLeaveFee = reservation.earlyLeaveFee
     }
 
     // MARK: - Mapping
@@ -60,7 +65,9 @@ final class ReservationRecord {
             status: status,
             createdAt: createdAt,
             checkedInAt: checkedInAt,
-            remoteId: remoteId
+            remoteId: remoteId,
+            endedAt: endedAt,
+            earlyLeaveFee: earlyLeaveFee
         )
     }
 }

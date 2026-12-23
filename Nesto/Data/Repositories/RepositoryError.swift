@@ -17,6 +17,8 @@ enum RepositoryError: Error, Equatable {
     case notModifiable
     /// Aktif rezervasyon silinemez; önce iptal edilmelidir.
     case stillActive
+    /// Başlamamış ya da süresi dolmuş oturum erken bitirilemez.
+    case sessionNotActive
     case notFound
 }
 
@@ -31,6 +33,7 @@ extension RepositoryError: LocalizedError {
         case .overlapsOwnReservation: return "Bu saatlerde başka bir rezervasyonun var."
         case .notModifiable: return "Bu rezervasyon artık değiştirilemez."
         case .stillActive: return "Aktif rezervasyon silinemez; önce iptal et."
+        case .sessionNotActive: return "Bu oturum zaten bitmiş."
         case .notFound: return "Rezervasyon bulunamadı."
         }
     }

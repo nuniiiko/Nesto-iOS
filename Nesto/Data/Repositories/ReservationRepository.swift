@@ -22,6 +22,8 @@ protocol ReservationRepositoryProtocol: AnyObject {
     func reschedule(_ reservationId: String, startsAt: Date, endsAt: Date, now: Date) async throws -> ReservationDetails
     func cancel(_ reservationId: String, now: Date) async throws
     func checkIn(_ reservationId: String, at date: Date) async throws -> ReservationDetails
+    /// Oturumu süresinden önce bitirir, cezasını işler ve masayı boşaltır.
+    func endSession(_ reservationId: String, at date: Date) async throws -> ReservationDetails
     func delete(_ reservationId: String) async throws
     func attachRemoteId(_ remoteId: Int, to reservationId: String) async throws
 }
@@ -131,6 +133,18 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         }
         record.status = .checkedIn
         record.checkedInAt = date
+        try saveAndNotify()
+        return try requireDetails(for: record.reservation)
+    }
+
+    func endSession(_ reservationId: String, at date: Date) async throws -> ReservationDetails {
+        let record = try requireRecord(reservationId)
+        guard ReservationRules.canEndSession(record.reservation, now: date) else {
+            throw RepositoryError.sessionNotActive
+        }
+        record.earlyLeaveFee = EarlyLeavePolicy.quote(for: record.reservation, at: date).fee
+        record.endedAt = date
+        record.status = .completed
         try saveAndNotify()
         return try requireDetails(for: record.reservation)
     }
