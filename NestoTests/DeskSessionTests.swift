@@ -33,7 +33,7 @@ struct DeskSessionTests {
     }
 
     @Test("Sayaç metni saat, dakika ve saniyeyi gösterir", arguments: [
-        (3_600.0 * 2 + 65, "2:01:05"), (65.0, "01:05"), (0.4, "00:01"), (-5.0, "00:00"), (86_400.0 * 2, "2 gün")
+        (3_600.0 * 2 + 65, "2:01:05"), (65.0, "01:05"), (0.4, "00:01"), (-5.0, "00:00"), (86_400.0 * 2, "2 gün"), (136_800.0, "1 gün 14 saat")
     ])
     func countdownText(interval: TimeInterval, expected: String) {
         #expect(TimeText.countdown(interval) == expected)

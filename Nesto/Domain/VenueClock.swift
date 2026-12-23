@@ -97,23 +97,27 @@ nonisolated enum TimeText {
         return "\(day) \(month) \(weekdays[VenueClock.weekday(of: dateKey)])"
     }
 
-    /// "2 saat 30 dakika".
+    /// "2 saat 30 dakika"; süre yoksa "0 dakika".
     static func duration(_ minutes: Int) -> String {
         let hours = minutes / 60
         let rest = minutes % 60
+        guard hours > 0 || rest > 0 else { return "0 dakika" }
         return [hours > 0 ? "\(hours) saat" : nil, rest > 0 ? "\(rest) dakika" : nil]
             .compactMap { $0 }
             .joined(separator: " ")
     }
 
-    /// Bekleme süresi: bir günden kısaysa saat ve dakika, değilse gün sayısı.
-    /// "45 dakika", "3 saat 10 dakika", "2 gün".
+    /// Bekleme süresi: bir günden kısaysa saat ve dakika, değilse gün ve saat.
+    /// Gün yuvarlanmaz: yarınki rezervasyona "2 gün" denmez.
+    /// "45 dakika", "3 saat 10 dakika", "1 gün 13 saat", "2 gün".
     static func waitingTime(_ minutes: Int) -> String {
         let day = 24 * 60
-        return minutes < day ? duration(minutes) : "\((minutes + day / 2) / day) gün"
+        guard minutes >= day else { return duration(minutes) }
+        let hours = minutes % day / 60
+        return "\(minutes / day) gün" + (hours > 0 ? " \(hours) saat" : "")
     }
 
-    /// Sayaç: "1:23:45", bir saatten azsa "23:45", bir günden uzunsa "2 gün".
+    /// Sayaç: "1:23:45", bir saatten azsa "23:45", bir günden uzunsa "1 gün 13 saat".
     static func countdown(_ interval: TimeInterval) -> String {
         let seconds = max(0, Int(interval.rounded(.up)))
         let (hours, minutes, rest) = (seconds / 3600, seconds / 60 % 60, seconds % 60)
