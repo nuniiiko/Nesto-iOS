@@ -12,7 +12,6 @@ struct AdminPanelView<ViewModel: AdminPanelViewModelInterface>: View {
 
     @ObservedObject var viewModel: ViewModel
     @State private var assigningVenue: ManagedVenue?
-    @State private var deletingVenue: ManagedVenue?
     @State private var ownerEmail = ""
 
     // MARK: - Body
@@ -47,17 +46,6 @@ struct AdminPanelView<ViewModel: AdminPanelViewModelInterface>: View {
         } message: { venue in
             Text("\(venue.item.venue.name) için işletme sahibinin e-postası. Sahibin önce uygulamada hesap açmış olması gerekir.")
         }
-        .confirmationDialog(
-            "Firma silinsin mi?",
-            isPresented: Binding(get: { deletingVenue != nil }, set: { if !$0 { deletingVenue = nil } }),
-            titleVisibility: .visible,
-            presenting: deletingVenue
-        ) { venue in
-            Button("\(venue.item.venue.name) firmasını sil", role: .destructive) { viewModel.didConfirmDelete(venue) }
-            Button("Vazgeç", role: .cancel) { }
-        } message: { _ in
-            Text("Firma uygulamadan kaldırılır ve kullanıcılar artık rezervasyon yapamaz. Yaklaşan rezervasyon varsa silinemez.")
-        }
         .alert(
             "İşlem yapılamadı",
             isPresented: Binding(
@@ -76,7 +64,7 @@ struct AdminPanelView<ViewModel: AdminPanelViewModelInterface>: View {
             VStack(alignment: .leading, spacing: Spacing.three) {
                 SectionHeader(
                     title: "Firmalar",
-                    subtitle: "\(venues.count) mekân. Bir firmayı düzenleyebilir, silebilir ya da sahibini atayabilirsin."
+                    subtitle: "\(venues.count) mekân. Yeni firma eklemek için sağ üstteki + düğmesine dokun."
                 )
                 NestoButton(title: "Firma ekle", fillsWidth: true, action: viewModel.didTapAddVenue)
                 ForEach(venues) { venue in
@@ -110,10 +98,6 @@ struct AdminPanelView<ViewModel: AdminPanelViewModelInterface>: View {
                 }
                 .nestoFont(.smallStrong)
             }
-            VenueManageButtons(
-                onEdit: { viewModel.didTapEdit(managed) },
-                onDelete: { deletingVenue = managed }
-            )
         }
         .padding(Spacing.three)
         .frame(maxWidth: .infinity, alignment: .leading)

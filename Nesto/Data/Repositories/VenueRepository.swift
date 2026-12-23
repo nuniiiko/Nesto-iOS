@@ -49,7 +49,7 @@ final class SampleVenueRepository: VenueRepositoryProtocol {
 
 // MARK: - VenueStoreProtocol
 
-/// Mekânların yazılabilir kaynağı: yönetici mekân ekler ve sahip atar; yönetici ve sahip düzenler ve siler.
+/// Mekânların yazılabilir kaynağı: yönetici mekân ekler ve sahip atar.
 ///
 /// Okuma tarafı `VenueRepositoryProtocol` ile aynıdır; ekranlar mekânın koddan mı
 /// veritabanından mı geldiğini bilmez.
@@ -61,11 +61,6 @@ protocol VenueStoreProtocol: VenueRepositoryProtocol {
     func setOwner(_ accountId: String?, of venueId: String) throws
     func ownerId(of venueId: String) throws -> String?
     func venues(ownedBy accountId: String) throws -> [VenueWithTables]
-    /// Silinenler dahil kullanılmış kimlik ve giriş kodları; yeni mekân bunlarla çakışmaz.
-    func usedIdentifiers() throws -> (ids: Set<String>, codes: Set<String>)
-    func update(_ item: VenueWithTables) throws
-    /// Mekânı listelerden kaldırır ve geçmiş rezervasyon kayıtlarını siler.
-    func remove(_ venueId: String) throws
 }
 
 // MARK: - SwiftDataVenueRepository
@@ -95,7 +90,6 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
     // MARK: - Seeding
 
     /// Veritabanında olmayan örnek mekânları ekler; var olanlara (ve sahiplerine) dokunmaz.
-    /// Silinen örnek mekânın kaydı durduğu için o mekân yeniden eklenmez.
     func seedIfNeeded(_ venues: [VenueWithTables]) {
         guard let existing = try? Set(context.fetch(FetchDescriptor<VenueRecord>()).map(\.id)) else { return }
         let missing = venues.enumerated().filter { !existing.contains($0.element.venue.id) }
@@ -127,7 +121,7 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
     }
 
     func insert(_ item: VenueWithTables, ownerAccountId: String?) throws {
-        let nextOrder = (try context.fetch(FetchDescriptor<VenueRecord>()).map(\.sortOrder).max() ?? -1) + 1
+        let nextOrder = (try records().map(\.sortOrder).max() ?? -1) + 1
         context.insert(VenueRecord(item: item, ownerAccountId: ownerAccountId, sortOrder: nextOrder, createdAt: now()))
         try saveAndNotify()
     }
@@ -144,40 +138,19 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
 
     func venues(ownedBy accountId: String) throws -> [VenueWithTables] {
         try context.fetch(FetchDescriptor<VenueRecord>(
-            predicate: #Predicate { $0.ownerAccountId == accountId && !$0.isRemoved },
+            predicate: #Predicate { $0.ownerAccountId == accountId },
             sortBy: [SortDescriptor(\.sortOrder)]
         )).compactMap(\.item)
     }
 
-    func usedIdentifiers() throws -> (ids: Set<String>, codes: Set<String>) {
-        let all = try context.fetch(FetchDescriptor<VenueRecord>())
-        return (Set(all.map(\.id)), Set(all.map(\.checkInCode)))
-    }
-
-    func update(_ item: VenueWithTables) throws {
-        guard let record = try record(item.venue.id) else { throw ManagementError.venueNotFound }
-        record.update(with: item)
-        try saveAndNotify()
-    }
-
-    func remove(_ venueId: String) throws {
-        guard let record = try record(venueId) else { throw ManagementError.venueNotFound }
-        record.isRemoved = true
-        record.ownerAccountId = nil
-        let reservations = try context.fetch(FetchDescriptor<ReservationRecord>(predicate: #Predicate { $0.venueId == venueId }))
-        reservations.forEach(context.delete)
-        try saveAndNotify()
-    }
-
     // MARK: - Helpers
 
-    /// Silinmemiş mekân kayıtları.
     private func records() throws -> [VenueRecord] {
-        try context.fetch(FetchDescriptor<VenueRecord>(predicate: #Predicate { !$0.isRemoved }, sortBy: [SortDescriptor(\.sortOrder)]))
+        try context.fetch(FetchDescriptor<VenueRecord>(sortBy: [SortDescriptor(\.sortOrder)]))
     }
 
     private func record(_ id: String) throws -> VenueRecord? {
-        var descriptor = FetchDescriptor<VenueRecord>(predicate: #Predicate { $0.id == id && !$0.isRemoved })
+        var descriptor = FetchDescriptor<VenueRecord>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
     }
