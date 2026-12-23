@@ -71,6 +71,32 @@ struct ReservationRepositoryTests {
         await #expect(throws: (any Error).self) { try await repository.create(request, now: now) }
     }
 
+    @Test("Oturum erken bitince ceza işlenir ve masa boşalır")
+    func endsSessionEarly() async throws {
+        let repository = makeRepository()
+        let slot = try await freeSlot(in: repository)
+        let start = TestClock.date(0).addingTimeInterval(TimeInterval(slot.start * 60))
+        let request = NewReservation(venueId: "satir-arasi", tableId: slot.table.id, startsAt: start, endsAt: start.addingTimeInterval(7_200))
+        let created = try await repository.create(request, now: start.addingTimeInterval(-3_600))
+
+        // QR okutulmadan oturum bitirilemez.
+        await #expect(throws: RepositoryError.sessionNotActive) { try await repository.endSession(created.id, at: start) }
+
+        _ = try await repository.checkIn(created.id, at: start)
+        let leftAt = start.addingTimeInterval(3_600)
+        let ended = try await repository.endSession(created.id, at: leftAt)
+        #expect(ended.status == .completed)
+        #expect(ended.reservation.endedAt == leftAt)
+        #expect(ended.reservation.earlyLeaveFee == 40)
+
+        // Ceza kalıcıdır, ikinci kez kesilmez; masa yeniden ayrılabilir.
+        await #expect(throws: RepositoryError.sessionNotActive) { try await repository.endSession(created.id, at: leftAt) }
+        #expect(try await repository.reservations(now: leftAt).first?.reservation.earlyLeaveFee == 40)
+        _ = try await repository.create(
+            NewReservation(venueId: "satir-arasi", tableId: slot.table.id, startsAt: leftAt, endsAt: start.addingTimeInterval(7_200)), now: leftAt
+        )
+    }
+
     @Test("Başka hesabın rezervasyonu listede görünmez ama masayı doldurur")
     func accountsAreIsolated() async throws {
         let repository = makeRepository()

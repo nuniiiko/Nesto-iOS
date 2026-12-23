@@ -85,13 +85,21 @@ final class CheckInViewModel: BaseViewModel<CheckInRouter>, CheckInViewModelInte
                     let checkedIn = try await repository.checkIn(details.id, at: now)
                     // Giriş yapıldı; "girişi unuttun" hatırlatması artık gereksiz.
                     scheduler.cancelReminders(for: details.id)
-                    self?.phase = .success(checkedIn)
+                    self?.didCheckIn(checkedIn)
                 case .failure(let failure):
                     self?.phase = .failure(failure)
                 }
             } catch {
                 self?.phase = .failure(.invalidCode)
             }
+        }
+    }
+
+    /// Lamba yanar, kısa bir karşılamadan sonra süren oturum açılır.
+    private func didCheckIn(_ details: ReservationDetails) {
+        phase = .success(details)
+        schedule(at: Date().addingTimeInterval(1.5)) { [weak self] in
+            self?.router.showDeskSession(reservationId: details.id)
         }
     }
 

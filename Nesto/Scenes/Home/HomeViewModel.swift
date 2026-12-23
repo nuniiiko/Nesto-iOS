@@ -91,6 +91,8 @@ final class HomeViewModel: BaseViewModel<HomeRouter>, HomeViewModelInterface {
     func didTapNextDesk() {
         if canCheckInNow {
             router.presentCheckIn()
+        } else if let reservation = nextReservation.value ?? nil, reservation.status == .checkedIn {
+            router.presentDeskSession(reservationId: reservation.id)
         } else if nextReservation.value ?? nil != nil {
             router.showReservationsTab()
         } else {
@@ -138,7 +140,12 @@ final class HomeViewModel: BaseViewModel<HomeRouter>, HomeViewModelInterface {
             self?.venues = state
         }
         load(showsLoading: showsLoading, { try await reservations.reservations(now: now) }) { [weak self] state in
-            self?.nextReservation = state.map { ReservationRules.split($0, now: now).active.first }
+            guard let self else { return }
+            self.nextReservation = state.map { ReservationRules.split($0, now: now).active.first }
+            // Sayaç bir eşiği geçince (giriş açıldı, süre bitti) masa kartı da güncellenir.
+            self.schedule(at: ReservationRules.nextChange(in: state.value ?? [], now: now)) { [weak self] in
+                self?.refresh(showsLoading: false)
+            }
         }
     }
 

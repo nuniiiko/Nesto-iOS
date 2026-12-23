@@ -134,6 +134,11 @@ private struct NextDeskHero: View {
 
     private var reservation: ReservationDetails? { state.value ?? nil }
 
+    private var accessibilityHint: String {
+        guard let reservation else { return "Mekânları açar" }
+        return reservation.status == .checkedIn ? "Oturumunu açar" : "Rezervasyonlarını açar"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             DeskSceneView(isOn: reservation != nil) {
@@ -179,7 +184,7 @@ private struct NextDeskHero: View {
             }
             .buttonStyle(.pressable)
             .disabled(state.value == nil)
-            .accessibilityHint(reservation == nil ? "Mekânları açar" : "Rezervasyonlarını açar")
+            .accessibilityHint(accessibilityHint)
         }
         .animation(.easeInOut(duration: 0.4), value: reservation?.id)
     }
@@ -197,6 +202,7 @@ private struct NextDeskHero: View {
                         .monospacedDigit()
                     Text("\(reservation.venueName), \(reservation.venueDistrict)")
                         .nestoFont(.small)
+                    CountdownView(reservation: reservation.reservation, titleColor: NestoColor.onLamp, valueColor: NestoColor.onLamp)
                 }
                 Spacer(minLength: Spacing.two)
                 if canCheckIn {

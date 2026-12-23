@@ -246,6 +246,11 @@ private struct StudySummaryView: View {
             }
             // Kutular en uzun olanın yüksekliğini alır.
             .fixedSize(horizontal: false, vertical: true)
+            if summary.earlyLeaveFees > 0 {
+                Text("Erken bitirme cezaların: \(TimeText.price(summary.earlyLeaveFees))")
+                    .nestoFont(.small)
+                    .foregroundStyle(NestoColor.textSecondary)
+            }
         }
     }
 

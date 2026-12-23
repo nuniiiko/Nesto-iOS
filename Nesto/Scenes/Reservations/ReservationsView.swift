@@ -89,6 +89,7 @@ struct ReservationsView<ViewModel: ReservationsViewModelInterface>: View {
                             canModify: viewModel.canModify(details),
                             canCheckIn: viewModel.canCheckIn(details),
                             onCheckIn: viewModel.didTapCheckIn,
+                            onSession: { viewModel.didTapSession(details) },
                             onReschedule: { viewModel.didTapReschedule(details) },
                             onCancel: { viewModel.requestCancel(details) },
                             onVenue: { viewModel.didTapVenue(details) }
@@ -147,6 +148,7 @@ private struct ActiveReservationRow: View {
     let canModify: Bool
     let canCheckIn: Bool
     let onCheckIn: () -> Void
+    let onSession: () -> Void
     let onReschedule: () -> Void
     let onCancel: () -> Void
     let onVenue: () -> Void
@@ -164,10 +166,14 @@ private struct ActiveReservationRow: View {
                     .nestoFont(.smallStrong)
                     .foregroundStyle(details.status == .checkedIn ? NestoColor.primary : NestoColor.textSecondary)
                 Spacer()
+                CountdownView(reservation: details.reservation)
             }
 
             NestoGlassGroup {
                 HStack(spacing: Spacing.two) {
+                    if details.status == .checkedIn {
+                        NestoButton(title: "Oturumu göster", fillsWidth: true, action: onSession)
+                    }
                     if canCheckIn {
                         NestoButton(title: "QR ile giriş", fillsWidth: true, action: onCheckIn)
                     }
@@ -201,9 +207,16 @@ private struct PastReservationRow: View {
                     .foregroundStyle(NestoColor.textSecondary)
             }
             Spacer()
-            Text(details.status.title)
-                .nestoFont(.smallStrong)
-                .foregroundStyle(details.status == .noShow ? NestoColor.danger : NestoColor.textSecondary)
+            VStack(alignment: .trailing, spacing: Spacing.half) {
+                Text(details.reservation.earlyLeaveFee == nil ? details.status.title : "Erken bitirildi")
+                    .nestoFont(.smallStrong)
+                    .foregroundStyle(details.status == .noShow ? NestoColor.danger : NestoColor.textSecondary)
+                if let fee = details.reservation.earlyLeaveFee {
+                    Text("\(TimeText.price(fee)) ceza")
+                        .nestoFont(.small)
+                        .foregroundStyle(NestoColor.danger)
+                }
+            }
         }
         .padding(.vertical, Spacing.one)
         .accessibilityElement(children: .combine)

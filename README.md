@@ -27,6 +27,7 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 | Rezervasyonlarım | `Scenes/Reservations` | Yaklaşan/geçmiş, saat değiştir, iptal, kaydırarak sil |
 | Profil | `Scenes/Profile` | Ad-soyad düzenleme, masa tercihleri, çalışma özeti, bildirim izni, çıkış, hesabı silme |
 | QR ile giriş | `Scenes/CheckIn` | Kamera ile QR okuma, kamerasız cihazda kodu elle yazma |
+| Süren oturum | `Scenes/DeskSession` | QR ile başlayan oturumun geri sayımı, erken bitirme onayı ve cezası, oturum özeti |
 | Giriş yap | `Scenes/Login` | E-posta ve şifreyle ya da Apple ile giriş |
 | Kayıt ol | `Scenes/SignUp` | Ad, soyad, e-posta, şifre kuralları, KVKK onayı; Apple ile kayıt |
 | Aydınlatma Metni | `Scenes/PrivacyNotice` | KVKK aydınlatma metni; kayıttan açılınca "Okudum, anladım" |
@@ -35,9 +36,9 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 
 | Gereksinim | Karşılığı |
 |---|---|
-| En az 3 işlevsel ekran | 11 ekran (yukarıdaki tablo) |
+| En az 3 işlevsel ekran | 12 ekran (yukarıdaki tablo) |
 | Kalıcı veri | **SwiftData** (`Data/Persistence`): hesaplar, rezervasyonlar ve tercihler; **Anahtar Zinciri**: şifre özetleri. Uygulama kapansa da kalır, oturum hatırlanır |
-| Ekleme / silme / güncelleme / listeleme | Rezervasyon ekle (`create`), saat değiştir (`reschedule`), iptal (`cancel`), sil (`delete`), listele (`reservations`); hesap oluştur (`signUp`), ad-soyad ve tercihleri güncelle, hesabı sil (`deleteAccount`) |
+| Ekleme / silme / güncelleme / listeleme | Rezervasyon ekle (`create`), saat değiştir (`reschedule`), iptal (`cancel`), oturumu erken bitir (`endSession`), sil (`delete`), listele (`reservations`); hesap oluştur (`signUp`), ad-soyad ve tercihleri güncelle, hesabı sil (`deleteAccount`) |
 | Cihaz özelliği | **Kamera** (AVFoundation QR okuyucu) ve **bildirimler** (UserNotifications: başlamadan 30 dk önce ve girişi unutursan 10 dk sonra) |
 | API kullanımı | **GET**: Open-Meteo anlık hava durumu. **POST**: rezervasyonun sunucuya bildirilmesi (DummyJSON) |
 | En az 3 özgün özellik | Bölüm 7 |
@@ -53,13 +54,14 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
    └──────────────── setViewController ──────────────┘
 ```
 
-- **`Base/BaseRouter`**: `push`, `present`, `pop`, `popToRoot`, `dismiss`. `viewController` referansı
+- **`Base/BaseRouter`**: `push`, `present`, `pop`, `popToRoot`, `replaceStack`, `dismiss`. `viewController` referansı
   `weak` tutulur. Geçişler protokollerle paylaşılır (`VenueDetailRoutable`, `TablesRoutable`,
-  `ReserveRoutable`, `CheckInRoutable`, `TabRoutable`). Bir geçiş tek bir yerde yazılır, ona
+  `ReserveRoutable`, `CheckInRoutable`, `DeskSessionRoutable`, `TabRoutable`). Bir geçiş tek bir yerde yazılır, ona
   ihtiyaç duyan her router protokole uyarak aynı kodu kullanır.
 - **`Base/BaseViewModel<R: RouterProtocol>`**: Router enjeksiyonu, yaşam döngüsü (`viewDidLoad`,
   `viewWillAppear`), Combine abonelikleri ve tek bir `load(...)` yardımcısı içerir. Bu yardımcı
-  yükleniyor / yüklendi / hata durumlarını `ViewState` olarak üretir; her ekranda tekrar yazılmaz.
+  yükleniyor / yüklendi / hata durumlarını `ViewState` olarak üretir; her ekranda tekrar yazılmaz. `schedule(at:)` ekranı bir sonraki
+  eşikte (giriş açıldı, süre bitti) bir kez tazeler.
 - **`Base/BaseViewController<Content, ViewModel>`**: SwiftUI görünümünü `UIHostingController` ile sarar.
   Başlık, büyük başlık ve sekme çubuğunu gizleme ayarlarını yapar, yaşam döngüsünü view model'e iletir.
 - **View'lar generic**: `HomeView<ViewModel: HomeViewModelInterface>`. View somut sınıfı değil,
@@ -155,6 +157,7 @@ Mekânlar ve doluluklar Android sürümündeki gibi **örnek veridir** ve uygula
 4. **Tercih sıralı masalar**: Profildeki masa tercihlerine uyan masalar listede en üstte, "Tercihlerine uyuyor" etiketiyle gösterilir.
 5. **Gün şeridi**: Masanın günü tek bir şeritte görünür: dolu saatler koyu, seçimin lamba sarısıdır.
 6. **Çalışma özeti**: Tamamlanan oturum sayısı, masa başında geçen süre, katılım oranı ve en sık gidilen mekân.
+7. **Canlı oturum ve erken bitirme cezası**: QR okutulunca oturum ekranı açılır, süre azaldıkça lambanın ışık çizgisi kısalır. Erken kalkmak isteyene kalan süre ve ceza önceden gösterilip onay sorulur: başlanan her 30 dakikalık kalan süre için 20 TL. Masa hemen başkalarına açılır. Kural `Domain/EarlyLeavePolicy` içindedir; uygulama **ödeme almaz**, ceza yalnızca rezervasyona işlenir.
 
 ## 8. Android sürümüyle uyum
 
@@ -166,6 +169,7 @@ Swift kodu Android'de çalışmaz. Uyum **veri ve davranış** düzeyindedir:
   aynı olduğunu doğrular.
 - Rezervasyon durumları (`pending`, `confirmed`, `checked_in`, `completed`, `cancelled`, `no_show`),
   30 dakika toleransı ve çakışma kuralı iki sürümde aynıdır.
+- Oturum ekranı, canlı sayaç ve erken bitirme cezası şimdilik yalnızca iOS sürümündedir.
 
 ## 9. Kod düzeni
 
@@ -193,7 +197,7 @@ Her mekânın kodu, detay ekranının altındaki "Giriş kodu" bölümünde gör
 
 | Kontrol | Durum |
 |---|---|
-| Uygulama birim testleri (41) | Geçti, iOS 26.5 simülatörü |
+| Uygulama birim testleri (49) | Geçti, iOS 26.5 simülatörü |
 | NestoNetwork testleri (6) | Geçti, `swift test` |
 | Derleme | iOS 26.5 ve iOS 17.4 simülatörü, uyarısız |
 | Simülatörde elle deneme | Ana sayfa → Keşfet → Detay → Masa → Saat → Rezervasyon (POST yanıtı alındı) → Rezervasyonlarım (iptal, sil) → Profil → QR (elle kod) |

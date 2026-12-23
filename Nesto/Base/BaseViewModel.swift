@@ -34,6 +34,8 @@ class BaseViewModel<R: RouterProtocol>: BaseViewModelProtocol {
 
     /// Combine aboneliklerinin ömrü view model'in ömrüne bağlanır.
     var cancellables = Set<AnyCancellable>()
+    /// `schedule` ile bekletilen tek iş.
+    private var scheduledWork: AnyCancellable?
 
     /// Router üzerinden erişilen bağımlılıklar; her ekranda ayrıca enjekte etmeye gerek kalmaz.
     var dependencies: AppDependencies { router.dependencies }
@@ -90,6 +92,22 @@ class BaseViewModel<R: RouterProtocol>: BaseViewModelProtocol {
                 update(.failed(Self.message(for: error)))
             }
         }
+    }
+
+    // MARK: - Scheduling
+
+    /// Verilen anda bir kez çalışır; yeni çağrı öncekini iptal eder. `nil` yalnızca iptal eder.
+    /// View model yok olunca bekleyen iş de iptal olur.
+    final func schedule(at date: Date?, _ action: @escaping @MainActor () -> Void) {
+        scheduledWork = nil
+        guard let date else { return }
+        let task = Task {
+            // Sayaç sıfıra indikten hemen sonra çalışsın diye küçük bir pay eklenir.
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow) + 0.1))
+            guard !Task.isCancelled else { return }
+            action()
+        }
+        scheduledWork = AnyCancellable { task.cancel() }
     }
 
     /// Hatanın kullanıcıya gösterilecek metni.

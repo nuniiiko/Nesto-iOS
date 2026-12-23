@@ -46,6 +46,15 @@ nonisolated struct Reservation: Identifiable, Hashable {
     var checkedInAt: Date?
     /// Sunucuya senkronlandıysa sunucunun verdiği kimlik.
     var remoteId: Int?
+    /// Oturum erken bitirildiyse masadan kalkılan an.
+    var endedAt: Date?
+    /// Erken bitirme cezası (TL). Süre sonuna kadar oturulduysa `nil`.
+    var earlyLeaveFee: Int?
+
+    /// Masada geçirilen süre: erken bitirilen oturumda ayrılan sürenin tamamı sayılmaz.
+    var usedMinutes: Int {
+        max(0, Int((endedAt ?? endsAt).timeIntervalSince(startsAt) / 60))
+    }
 }
 
 // MARK: - ReservationDetails
