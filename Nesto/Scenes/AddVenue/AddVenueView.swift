@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Yeni mekân (firma) ekleme ve var olan mekânı düzenleme formu.
+/// Firma ekleme ve düzenleme formu.
 struct AddVenueView<ViewModel: AddVenueViewModelInterface>: View {
 
     // MARK: - Properties
@@ -27,19 +27,11 @@ struct AddVenueView<ViewModel: AddVenueViewModelInterface>: View {
                 }
             }
 
-            Section {
-                Stepper("Açılış: \(TimeText.clock(viewModel.draft.openHour * 60))", value: $viewModel.draft.openHour, in: 0...23)
-                Stepper("Kapanış: \(TimeText.clock(viewModel.draft.closeHour * 60))", value: $viewModel.draft.closeHour, in: 1...24)
-            } header: {
-                Text("Çalışma saatleri (her gün)")
-            } footer: {
-                if viewModel.isEditing {
-                    Text("Saatleri değiştirirsen her gün aynı saatler geçerli olur. Dokunmazsan mevcut saatler korunur.")
-                }
-            }
+            hoursSection
 
             if !viewModel.isEditing {
-                tablesAndOwner
+                tablesSection
+                ownerSection
             }
 
             Section {
@@ -61,12 +53,12 @@ struct AddVenueView<ViewModel: AddVenueViewModelInterface>: View {
                 if let message = viewModel.validationMessage {
                     Text(message).foregroundStyle(NestoColor.danger)
                 } else if viewModel.isEditing {
-                    Text("Masalar, kat planı ve giriş kodu değişmez; mevcut rezervasyonlar etkilenmez.")
+                    Text("Masalar, kat planı ve giriş kodu aynı kalır.")
                 }
             }
         }
         .alert(
-            viewModel.isEditing ? "Kaydedilemedi" : "Firma eklenemedi",
+            viewModel.isEditing ? "Değişiklikler kaydedilemedi" : "Firma eklenemedi",
             isPresented: Binding(
                 get: { viewModel.errorMessage != nil },
                 set: { if !$0 { viewModel.errorMessage = nil } }
@@ -78,9 +70,25 @@ struct AddVenueView<ViewModel: AddVenueViewModelInterface>: View {
 
     // MARK: - Sections
 
-    /// Yalnızca yeni firma eklerken: masa sayısı, özellikler ve sahip.
-    @ViewBuilder
-    private var tablesAndOwner: some View {
+    private var hoursSection: some View {
+        Section {
+            if viewModel.isEditing {
+                Toggle("Mevcut saatleri koru", isOn: $viewModel.draft.keepsCurrentHours)
+            }
+            if !viewModel.draft.keepsCurrentHours {
+                Stepper("Açılış: \(TimeText.clock(viewModel.draft.openHour * 60))", value: $viewModel.draft.openHour, in: 0...23)
+                Stepper("Kapanış: \(TimeText.clock(viewModel.draft.closeHour * 60))", value: $viewModel.draft.closeHour, in: 1...24)
+            }
+        } header: {
+            Text("Çalışma saatleri")
+        } footer: {
+            if !viewModel.draft.keepsCurrentHours {
+                Text("Bu saatler haftanın her günü geçerli olur.")
+            }
+        }
+    }
+
+    private var tablesSection: some View {
         Section {
             Stepper("Masa sayısı: \(viewModel.draft.tableCount)", value: $viewModel.draft.tableCount, in: VenueDraft.tableRange)
             ForEach(TableFeature.allCases) { feature in
@@ -93,7 +101,9 @@ struct AddVenueView<ViewModel: AddVenueViewModelInterface>: View {
         } footer: {
             Text("Seçilen özellikler bütün masalarda olur. Kat planı masalardan çizilir.")
         }
+    }
 
+    private var ownerSection: some View {
         Section {
             TextField("Sahip e-postası (isteğe bağlı)", text: $viewModel.draft.ownerEmail)
                 .textInputAutocapitalization(.never)

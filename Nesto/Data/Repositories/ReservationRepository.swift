@@ -47,6 +47,8 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
     private let session: SessionStore
     /// Mekânlar her kullanımda güncel kaynaktan okunur: yöneticinin eklediği mekân hemen rezerve edilebilir.
     private let venueProvider: () -> [VenueWithTables]
+    /// Silinmiş mekânlar yalnızca geçmiş kayıtların adını göstermek içindir; rezerve edilemez.
+    private let removedVenueProvider: () -> [VenueWithTables]
     private let simulator: OccupancySimulator
     private let changeSubject = PassthroughSubject<Void, Never>()
 
@@ -56,10 +58,17 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     // MARK: - Init
 
-    init(context: ModelContext, session: SessionStore, venueProvider: @escaping () -> [VenueWithTables], simulator: OccupancySimulator) {
+    init(
+        context: ModelContext,
+        session: SessionStore,
+        venueProvider: @escaping () -> [VenueWithTables],
+        removedVenueProvider: @escaping () -> [VenueWithTables] = { [] },
+        simulator: OccupancySimulator
+    ) {
         self.context = context
         self.session = session
         self.venueProvider = venueProvider
+        self.removedVenueProvider = removedVenueProvider
         self.simulator = simulator
     }
 
@@ -273,7 +282,7 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
     }
 
     private func details(for reservation: Reservation) -> ReservationDetails? {
-        guard let item = venues[reservation.venueId],
+        guard let item = venues[reservation.venueId] ?? removedVenueProvider().first(where: { $0.venue.id == reservation.venueId }),
               let table = item.tables.first(where: { $0.id == reservation.tableId }) else { return nil }
         return ReservationDetails(
             reservation: reservation,

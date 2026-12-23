@@ -49,7 +49,7 @@ final class SampleVenueRepository: VenueRepositoryProtocol {
 
 // MARK: - VenueStoreProtocol
 
-/// Mekânların yazılabilir kaynağı: yönetici mekân ekler ve sahip atar; yönetici ve sahip düzenler ve siler.
+/// Mekânların yazılabilir kaynağı: ekleme, düzenleme, silme ve sahip atama.
 ///
 /// Okuma tarafı `VenueRepositoryProtocol` ile aynıdır; ekranlar mekânın koddan mı
 /// veritabanından mı geldiğini bilmez.
@@ -57,15 +57,15 @@ protocol VenueStoreProtocol: VenueRepositoryProtocol {
     var changes: AnyPublisher<Void, Never> { get }
     /// Eşzamanlı okuma; rezervasyon kuralları her kontrolde güncel mekân listesini kullanır.
     func allVenues() throws -> [VenueWithTables]
+    /// Silinmiş mekânlar: geçmiş rezervasyonların adını göstermek ve kimlik çakışmasını önlemek için.
+    func removedVenues() throws -> [VenueWithTables]
     func insert(_ item: VenueWithTables, ownerAccountId: String?) throws
+    func update(_ item: VenueWithTables) throws
+    /// Mekânı listelerden kaldırır ve sahipliğini bitirir; geçmiş rezervasyonlara dokunmaz.
+    func remove(_ venueId: String) throws
     func setOwner(_ accountId: String?, of venueId: String) throws
     func ownerId(of venueId: String) throws -> String?
     func venues(ownedBy accountId: String) throws -> [VenueWithTables]
-    /// Silinenler dahil kullanılmış kimlik ve giriş kodları; yeni mekân bunlarla çakışmaz.
-    func usedIdentifiers() throws -> (ids: Set<String>, codes: Set<String>)
-    func update(_ item: VenueWithTables) throws
-    /// Mekânı listelerden kaldırır ve geçmiş rezervasyon kayıtlarını siler.
-    func remove(_ venueId: String) throws
 }
 
 // MARK: - SwiftDataVenueRepository
@@ -80,6 +80,7 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
     private let changeSubject = PassthroughSubject<Void, Never>()
     /// Mekânlar sık okunur, nadiren değişir; her yazmada temizlenir.
     private var cache: [VenueWithTables]?
+    private var removedCache: [VenueWithTables]?
 
     var changes: AnyPublisher<Void, Never> {
         changeSubject.eraseToAnyPublisher()
@@ -94,8 +95,7 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
 
     // MARK: - Seeding
 
-    /// Veritabanında olmayan örnek mekânları ekler; var olanlara (ve sahiplerine) dokunmaz.
-    /// Silinen örnek mekânın kaydı durduğu için o mekân yeniden eklenmez.
+    /// Veritabanında olmayan örnek mekânları ekler; var olanlara, sahiplerine ve silinmiş olanlara dokunmaz.
     func seedIfNeeded(_ venues: [VenueWithTables]) {
         guard let existing = try? Set(context.fetch(FetchDescriptor<VenueRecord>()).map(\.id)) else { return }
         let missing = venues.enumerated().filter { !existing.contains($0.element.venue.id) }
@@ -126,9 +126,29 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
         return loaded
     }
 
+    func removedVenues() throws -> [VenueWithTables] {
+        if let removedCache { return removedCache }
+        let loaded = try context.fetch(FetchDescriptor<VenueRecord>(predicate: #Predicate { $0.isRemoved })).compactMap(\.item)
+        removedCache = loaded
+        return loaded
+    }
+
     func insert(_ item: VenueWithTables, ownerAccountId: String?) throws {
-        let nextOrder = (try context.fetch(FetchDescriptor<VenueRecord>()).map(\.sortOrder).max() ?? -1) + 1
+        let nextOrder = (try records().map(\.sortOrder).max() ?? -1) + 1
         context.insert(VenueRecord(item: item, ownerAccountId: ownerAccountId, sortOrder: nextOrder, createdAt: now()))
+        try saveAndNotify()
+    }
+
+    func update(_ item: VenueWithTables) throws {
+        guard let record = try record(item.venue.id) else { throw ManagementError.venueNotFound }
+        record.apply(item)
+        try saveAndNotify()
+    }
+
+    func remove(_ venueId: String) throws {
+        guard let record = try record(venueId) else { throw ManagementError.venueNotFound }
+        record.isRemoved = true
+        record.ownerAccountId = nil
         try saveAndNotify()
     }
 
@@ -149,31 +169,14 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
         )).compactMap(\.item)
     }
 
-    func usedIdentifiers() throws -> (ids: Set<String>, codes: Set<String>) {
-        let all = try context.fetch(FetchDescriptor<VenueRecord>())
-        return (Set(all.map(\.id)), Set(all.map(\.checkInCode)))
-    }
-
-    func update(_ item: VenueWithTables) throws {
-        guard let record = try record(item.venue.id) else { throw ManagementError.venueNotFound }
-        record.update(with: item)
-        try saveAndNotify()
-    }
-
-    func remove(_ venueId: String) throws {
-        guard let record = try record(venueId) else { throw ManagementError.venueNotFound }
-        record.isRemoved = true
-        record.ownerAccountId = nil
-        let reservations = try context.fetch(FetchDescriptor<ReservationRecord>(predicate: #Predicate { $0.venueId == venueId }))
-        reservations.forEach(context.delete)
-        try saveAndNotify()
-    }
-
     // MARK: - Helpers
 
-    /// Silinmemiş mekân kayıtları.
+    /// Silinmemiş kayıtlar.
     private func records() throws -> [VenueRecord] {
-        try context.fetch(FetchDescriptor<VenueRecord>(predicate: #Predicate { !$0.isRemoved }, sortBy: [SortDescriptor(\.sortOrder)]))
+        try context.fetch(FetchDescriptor<VenueRecord>(
+            predicate: #Predicate { !$0.isRemoved },
+            sortBy: [SortDescriptor(\.sortOrder)]
+        ))
     }
 
     private func record(_ id: String) throws -> VenueRecord? {
@@ -185,6 +188,7 @@ final class SwiftDataVenueRepository: VenueStoreProtocol {
     private func saveAndNotify() throws {
         try context.save()
         cache = nil
+        removedCache = nil
         changeSubject.send()
     }
 }

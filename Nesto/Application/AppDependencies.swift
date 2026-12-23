@@ -89,6 +89,7 @@ final class AppDependencies {
             context: context,
             session: session,
             venueProvider: { (try? venueStore.allVenues()) ?? venues },
+            removedVenueProvider: { (try? venueStore.removedVenues()) ?? [] },
             simulator: OccupancySimulator()
         )
         return AppDependencies(

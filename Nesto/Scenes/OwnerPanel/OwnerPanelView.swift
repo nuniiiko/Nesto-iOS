@@ -13,7 +13,6 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
     // MARK: - Properties
 
     @ObservedObject var viewModel: ViewModel
-    @State private var deletingVenue: OwnedVenue?
 
     // MARK: - Body
 
@@ -48,17 +47,6 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
             }
         }
         .background(NestoColor.background)
-        .confirmationDialog(
-            "Firma silinsin mi?",
-            isPresented: Binding(get: { deletingVenue != nil }, set: { if !$0 { deletingVenue = nil } }),
-            titleVisibility: .visible,
-            presenting: deletingVenue
-        ) { venue in
-            Button("\(venue.item.venue.name) firmasını sil", role: .destructive) { viewModel.didConfirmDelete(venue) }
-            Button("Vazgeç", role: .cancel) { }
-        } message: { _ in
-            Text("Firma uygulamadan kaldırılır ve kullanıcılar artık rezervasyon yapamaz. Yaklaşan rezervasyon varsa silinemez.")
-        }
         .alert(
             "İşlem yapılamadı",
             isPresented: Binding(
@@ -75,17 +63,22 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
     private func section(_ owned: OwnedVenue) -> some View {
         let venue = owned.item.venue
         return VStack(alignment: .leading, spacing: Spacing.snug) {
-            SectionHeader(
-                title: venue.name,
-                subtitle: "Bugün \(owned.today.count) rezervasyon · şu an \(owned.seatedCount) kişi masasında"
-            )
+            HStack(alignment: .top) {
+                SectionHeader(
+                    title: venue.name,
+                    subtitle: "Bugün \(owned.today.count) rezervasyon · şu an \(owned.seatedCount) masa dolu"
+                )
+                Spacer()
+                VenueActionsMenu(
+                    venueName: venue.name,
+                    deletionMessage: "Firma listelerden kalkar ve yeni rezervasyon alamaz. Başka firman yoksa hesabın kullanıcı hesabına döner.",
+                    onEdit: { viewModel.didTapEdit(owned) },
+                    onDelete: { viewModel.didConfirmDelete(owned) }
+                )
+            }
             Label("Giriş kodu: \(venue.checkInCode)", systemImage: "qrcode")
                 .nestoFont(.small)
                 .foregroundStyle(NestoColor.textSecondary)
-            VenueManageButtons(
-                onEdit: { viewModel.didTapEdit(owned) },
-                onDelete: { deletingVenue = owned }
-            )
             if owned.today.isEmpty {
                 Text("Bugün için rezervasyon yok.")
                     .nestoFont(.body)

@@ -10,10 +10,10 @@ import Foundation
 // MARK: - LoginViewModelInterface
 
 protocol LoginViewModelInterface: BaseViewModelProtocol {
-    /// Giriş türü: kullanıcı, işletme sahibi ya da yönetici. Hesap yalnızca kendi rolünün girişinden girer.
-    var portal: AccountRole { get set }
     var email: String { get set }
     var password: String { get set }
+    /// Kullanıcı, işletme ya da yönetici girişi.
+    var portal: LoginPortal { get set }
     var isSubmitting: Bool { get }
     var errorMessage: String? { get }
     /// İki alan da doluysa giriş yapılabilir; masanın lambası da bu anda yanar.
@@ -31,10 +31,10 @@ final class LoginViewModel: AuthFormViewModel<LoginRouter>, LoginViewModelInterf
 
     // MARK: - Published Properties
 
-    @Published var portal: AccountRole = .user { didSet { errorMessage = nil } }
     /// Kullanıcı yazmaya başlayınca önceki hata kaybolur.
     @Published var email = "" { didSet { errorMessage = nil } }
     @Published var password = "" { didSet { errorMessage = nil } }
+    @Published var portal: LoginPortal = .user { didSet { errorMessage = nil } }
 
     // MARK: - Computed Properties
 

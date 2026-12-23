@@ -12,9 +12,9 @@ protocol AdminPanelViewModelInterface: BaseViewModelProtocol {
     var state: ViewState<[ManagedVenue]> { get }
     var errorMessage: String? { get set }
     func didTapAddVenue()
-    func assignOwner(email: String, to venue: ManagedVenue)
     func didTapEdit(_ venue: ManagedVenue)
     func didConfirmDelete(_ venue: ManagedVenue)
+    func assignOwner(email: String, to venue: ManagedVenue)
     func retry()
 }
 
@@ -49,34 +49,35 @@ final class AdminPanelViewModel: BaseViewModel<AdminPanelRouter>, AdminPanelView
         router.presentAddVenue()
     }
 
-    func assignOwner(email: String, to venue: ManagedVenue) {
-        let management = dependencies.management
-        Task { [weak self] in
-            do {
-                try await management.assignOwner(email: email, to: venue.id)
-            } catch {
-                self?.errorMessage = Self.message(for: error)
-            }
-        }
-    }
-
     func didTapEdit(_ venue: ManagedVenue) {
         router.presentEditVenue(venue.item)
     }
 
     func didConfirmDelete(_ venue: ManagedVenue) {
         let management = dependencies.management
-        Task { [weak self] in
-            do {
-                try await management.deleteVenue(venue.id, now: Date())
-            } catch {
-                self?.errorMessage = Self.message(for: error)
-            }
-        }
+        perform { try await management.deleteVenue(venue.id) }
+    }
+
+    func assignOwner(email: String, to venue: ManagedVenue) {
+        let management = dependencies.management
+        perform { try await management.assignOwner(email: email, to: venue.id) }
     }
 
     func retry() {
         reload(showsLoading: true)
+    }
+
+    // MARK: - Helpers
+
+    /// Değiştiren bir işlemi çalıştırır; liste `changes` aboneliğiyle kendiliğinden tazelenir.
+    private func perform(_ operation: @escaping @MainActor () async throws -> Void) {
+        Task { [weak self] in
+            do {
+                try await operation()
+            } catch {
+                self?.errorMessage = Self.message(for: error)
+            }
+        }
     }
 
     // MARK: - Loading
