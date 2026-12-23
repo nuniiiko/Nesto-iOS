@@ -51,7 +51,7 @@ struct AuthServiceTests {
         service.signOut()
         #expect(service.currentAccount == nil)
 
-        let signedIn = try await service.signIn(email: "AYSE@ornek.com", password: "Masa2026!")
+        let signedIn = try await service.signIn(email: "AYSE@ornek.com", password: "Masa2026!", portal: .user)
         #expect(signedIn.id == account.id)
     }
 
@@ -75,8 +75,8 @@ struct AuthServiceTests {
         let service = makeService()
         _ = try await service.signUp(TestAuth.validForm())
         service.signOut()
-        await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "ayse@ornek.com", password: "Yanlis2026!") }
-        await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "yok@ornek.com", password: "Masa2026!") }
+        await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "ayse@ornek.com", password: "Yanlis2026!", portal: .user) }
+        await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "yok@ornek.com", password: "Masa2026!", portal: .user) }
     }
 
     @Test("Beş hatalı denemeden sonra giriş 30 saniye kilitlenir")
@@ -86,13 +86,13 @@ struct AuthServiceTests {
         service.signOut()
 
         for _ in 0..<AuthService.maxFailedAttempts {
-            await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "ayse@ornek.com", password: "Yanlis2026!") }
+            await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "ayse@ornek.com", password: "Yanlis2026!", portal: .user) }
         }
         // Kilitliyken doğru şifre de kabul edilmez.
-        await #expect(throws: AuthError.tooManyAttempts(seconds: 30)) { try await service.signIn(email: "ayse@ornek.com", password: "Masa2026!") }
+        await #expect(throws: AuthError.tooManyAttempts(seconds: 30)) { try await service.signIn(email: "ayse@ornek.com", password: "Masa2026!", portal: .user) }
 
         clock.date = clock.date.addingTimeInterval(AuthService.lockDuration)
-        _ = try await service.signIn(email: "ayse@ornek.com", password: "Masa2026!")
+        _ = try await service.signIn(email: "ayse@ornek.com", password: "Masa2026!", portal: .user)
     }
 
     @Test("Uygulama yeniden açıldığında oturum hatırlanır")
@@ -120,7 +120,7 @@ struct AuthServiceTests {
 
         service.signOut()
         await #expect(throws: AuthError.usesAppleSignIn) {
-            try await service.signIn(email: "gizli@privaterelay.appleid.com", password: "Masa2026!")
+            try await service.signIn(email: "gizli@privaterelay.appleid.com", password: "Masa2026!", portal: .user)
         }
     }
 
@@ -186,6 +186,6 @@ struct AuthServiceTests {
         #expect(try context.fetchCount(FetchDescriptor<AccountRecord>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<ReservationRecord>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<ProfileRecord>()) == 0)
-        await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "ayse@ornek.com", password: "Masa2026!") }
+        await #expect(throws: AuthError.invalidCredentials) { try await service.signIn(email: "ayse@ornek.com", password: "Masa2026!", portal: .user) }
     }
 }

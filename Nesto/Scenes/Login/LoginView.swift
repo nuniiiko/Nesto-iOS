@@ -38,6 +38,7 @@ struct LoginView<ViewModel: LoginViewModelInterface>: View {
         .scrollDismissesKeyboard(.interactively)
         .background(NestoColor.background)
         .animation(.easeOut(duration: 0.2), value: viewModel.errorMessage)
+        .animation(.easeOut(duration: 0.2), value: viewModel.portal)
     }
 
     // MARK: - Hero
@@ -73,6 +74,8 @@ struct LoginView<ViewModel: LoginViewModelInterface>: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: Spacing.three) {
+            portalPicker
+
             AuthTextField(title: "E-posta", text: $viewModel.email, kind: .email, prompt: "ad@ornek.com")
                 .focused($focusedField, equals: .email)
                 .submitLabel(.next)
@@ -93,6 +96,36 @@ struct LoginView<ViewModel: LoginViewModelInterface>: View {
             }
             .disabled(!viewModel.canSubmit)
 
+            if viewModel.portal.allowsNewAccounts {
+                newAccountOptions
+            }
+        }
+    }
+
+    // MARK: - Portal
+
+    private var portalPicker: some View {
+        VStack(alignment: .leading, spacing: Spacing.two) {
+            Picker("Giriş türü", selection: $viewModel.portal) {
+                ForEach(LoginPortal.allCases) { portal in
+                    Text(portal.title).tag(portal)
+                }
+            }
+            .pickerStyle(.segmented)
+            if let hint = viewModel.portal.hint {
+                Text(hint)
+                    .nestoFont(.small)
+                    .foregroundStyle(NestoColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: - New Account
+
+    /// Apple ile giriş ve kayıt: yalnızca kullanıcı girişinde.
+    private var newAccountOptions: some View {
+        VStack(alignment: .leading, spacing: Spacing.three) {
             AuthDivider()
 
             AppleSignInButtonView(kind: .signIn, onCompletion: viewModel.didCompleteAppleSignIn)

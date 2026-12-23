@@ -32,11 +32,11 @@ final class AppRouter {
         let authService = dependencies.authService
 
         authService.accountChanges
-            .map { $0?.id }
-            .removeDuplicates()
-            .sink { [weak self] accountId in
+            // Rol değişince de (ör. son firmasını silen sahip kullanıcıya döner) sekmeler yeniden kurulur.
+            .removeDuplicates { $0?.id == $1?.id && $0?.role == $1?.role }
+            .sink { [weak self] account in
                 guard let self else { return }
-                self.showRoot(isSignedIn: accountId != nil)
+                self.showRoot(isSignedIn: account != nil)
             }
             .store(in: &cancellables)
 

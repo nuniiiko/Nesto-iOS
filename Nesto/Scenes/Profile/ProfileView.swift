@@ -58,11 +58,14 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.five) {
                 identity(profile)
-                preferences(profile)
-                if let summary = viewModel.summary {
-                    StudySummaryView(summary: summary)
+                // Masa tercihi, çalışma özeti ve hatırlatma yalnızca masa ayırtan hesaplar içindir.
+                if profile.account.role == .user {
+                    preferences(profile)
+                    if let summary = viewModel.summary {
+                        StudySummaryView(summary: summary)
+                    }
+                    remindersRow
                 }
-                remindersRow
                 account(profile)
                 SampleDataNotice(
                     text: "Profil ve rezervasyonlar yalnızca bu telefonda saklanır.",
@@ -148,6 +151,8 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
         VStack(alignment: .leading, spacing: Spacing.snug) {
             SectionHeader(title: "Hesap")
             VStack(spacing: 0) {
+                accountRow(symbol: "person.badge.key", title: "Hesap türü", value: profile.account.role.title)
+                Divider().overlay(NestoColor.line)
                 accountRow(
                     symbol: profile.account.provider == .apple ? "apple.logo" : "envelope",
                     title: "Giriş yöntemi",
@@ -169,19 +174,22 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
             NestoGlassGroup {
                 HStack(spacing: Spacing.snug) {
                     NestoButton(title: "Çıkış yap", variant: .secondary, fillsWidth: true, action: viewModel.didTapSignOut)
-                    NestoButton(title: "Hesabı sil", variant: .danger, fillsWidth: true) {
-                        isConfirmingDeletion = true
-                    }
-                    // iPad'de ve iOS 26'da onay penceresi bu düğmeden açılır.
-                    .confirmationDialog(
-                        "Hesabın silinsin mi?",
-                        isPresented: $isConfirmingDeletion,
-                        titleVisibility: .visible
-                    ) {
-                        Button("Hesabı kalıcı olarak sil", role: .destructive, action: viewModel.didConfirmDeleteAccount)
-                        Button("Vazgeç", role: .cancel) { }
-                    } message: {
-                        Text("Hesabın, rezervasyonların ve tercihlerin bu telefondan silinir. Bu işlem geri alınamaz.")
+                    // Yönetici hesabı her açılışta kodda tanımlı hâliyle hazırlanır; silmek bir işe yaramaz.
+                    if profile.account.role != .admin {
+                        NestoButton(title: "Hesabı sil", variant: .danger, fillsWidth: true) {
+                            isConfirmingDeletion = true
+                        }
+                        // iPad'de ve iOS 26'da onay penceresi bu düğmeden açılır.
+                        .confirmationDialog(
+                            "Hesabın silinsin mi?",
+                            isPresented: $isConfirmingDeletion,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Hesabı kalıcı olarak sil", role: .destructive, action: viewModel.didConfirmDeleteAccount)
+                            Button("Vazgeç", role: .cancel) { }
+                        } message: {
+                            Text("Hesabın, rezervasyonların ve tercihlerin bu telefondan silinir. Bu işlem geri alınamaz.")
+                        }
                     }
                 }
             }

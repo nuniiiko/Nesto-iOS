@@ -32,6 +32,9 @@ final class VenueRecord {
     var sortOrder: Int
     var createdAt: Date
     var detailsData: Data
+    /// Silinen mekân listelerden kalkar ama kaydı durur: geçmiş rezervasyonlarda adı görünür,
+    /// örnek mekân bir sonraki açılışta geri gelmez, kimliği ve giriş kodu yeniden kullanılmaz.
+    var isRemoved: Bool = false
 
     // MARK: - Init
 
@@ -51,6 +54,19 @@ final class VenueRecord {
         self.sortOrder = sortOrder
         self.createdAt = createdAt
         detailsData = (try? JSONEncoder().encode(VenueDetailsPayload(item: item))) ?? Data()
+    }
+
+    // MARK: - Update
+
+    /// Formda düzenlenebilen alanları yazar. Kimlik, giriş kodu, konum, sahip ve sıra aynı kalır.
+    func apply(_ item: VenueWithTables) {
+        name = item.venue.name
+        typeRaw = item.venue.type.rawValue
+        district = item.venue.district
+        address = item.venue.address
+        if let data = try? JSONEncoder().encode(VenueDetailsPayload(item: item)) {
+            detailsData = data
+        }
     }
 
     // MARK: - Mapping

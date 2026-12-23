@@ -64,7 +64,7 @@ struct AdminPanelView<ViewModel: AdminPanelViewModelInterface>: View {
             VStack(alignment: .leading, spacing: Spacing.three) {
                 SectionHeader(
                     title: "Firmalar",
-                    subtitle: "\(venues.count) mekân. Yeni firma eklemek için sağ üstteki + düğmesine dokun."
+                    subtitle: "\(venues.count) mekân. Düzenlemek ya da silmek için karttaki … menüsünü aç."
                 )
                 NestoButton(title: "Firma ekle", fillsWidth: true, action: viewModel.didTapAddVenue)
                 ForEach(venues) { venue in
@@ -78,9 +78,18 @@ struct AdminPanelView<ViewModel: AdminPanelViewModelInterface>: View {
     private func row(_ managed: ManagedVenue) -> some View {
         let venue = managed.item.venue
         return VStack(alignment: .leading, spacing: Spacing.two) {
-            Text(venue.name)
-                .nestoFont(.name)
-                .foregroundStyle(NestoColor.text)
+            HStack {
+                Text(venue.name)
+                    .nestoFont(.name)
+                    .foregroundStyle(NestoColor.text)
+                Spacer()
+                VenueActionsMenu(
+                    venueName: venue.name,
+                    deletionMessage: "Firma listelerden kalkar ve yeni rezervasyon alamaz. Kullanıcıların geçmiş rezervasyonları durur.",
+                    onEdit: { viewModel.didTapEdit(managed) },
+                    onDelete: { viewModel.didConfirmDelete(managed) }
+                )
+            }
             Text("\(venue.type.title) · \(venue.district) · \(managed.item.tables.count) masa")
                 .nestoFont(.small)
                 .foregroundStyle(NestoColor.textSecondary)

@@ -18,9 +18,12 @@ protocol AuthServiceProtocol: AnyObject {
     var accountChanges: AnyPublisher<UserAccount?, Never> { get }
 
     func signUp(_ form: SignUpForm) async throws -> UserAccount
-    func signIn(email: String, password: String) async throws -> UserAccount
+    /// - Parameter portal: Giriş ekranındaki seçim; hesabın rolüyle uyuşmazsa oturum açılmaz.
+    func signIn(email: String, password: String, portal: LoginPortal) async throws -> UserAccount
     func signInWithApple(_ credential: AppleCredential) async throws -> UserAccount
     func updateName(firstName: String, lastName: String) async throws
+    /// Hesabı depodan yeniden okur. Rolü başka bir işlemle değiştiyse sekmeler buna göre yeniden kurulur.
+    func refreshAccount()
     func signOut()
     func deleteAccount() async throws
     /// Apple ile açılan oturumun, kullanıcı Ayarlar'dan izni geri aldıysa kapatılması.
@@ -139,7 +142,7 @@ final class AuthService: AuthServiceProtocol {
 
     // MARK: - Sign In
 
-    func signIn(email: String, password: String) async throws -> UserAccount {
+    func signIn(email: String, password: String, portal: LoginPortal) async throws -> UserAccount {
         let email = CredentialValidator.normalizedEmail(email)
         try checkLock(for: email)
 
@@ -163,6 +166,9 @@ final class AuthService: AuthServiceProtocol {
             throw AuthError.invalidCredentials
         }
         failedAttempts[email] = nil
+        // Şifre doğrulandıktan sonra bakılır: şifreyi bilmeyen biri hesabın türünü öğrenemez.
+        let expected = LoginPortal(role: account.role)
+        guard portal == expected else { throw AuthError.wrongPortal(expected) }
         begin(account)
         return account
     }
@@ -216,6 +222,12 @@ final class AuthService: AuthServiceProtocol {
             of: accountId
         )
         accountSubject.send(updated)
+    }
+
+    func refreshAccount() {
+        guard let current = currentAccount,
+              let stored = try? accounts.account(id: current.id), stored != current else { return }
+        accountSubject.send(stored)
     }
 
     func signOut() {
