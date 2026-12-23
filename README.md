@@ -199,7 +199,7 @@ Her mekânın kodu, detay ekranının altındaki "Giriş kodu" bölümünde gör
 | Simülatörde elle deneme | Ana sayfa → Keşfet → Detay → Masa → Saat → Rezervasyon (POST yanıtı alındı) → Rezervasyonlarım (iptal, sil) → Profil → QR (elle kod) |
 | Simülatörde hesap akışı | Kayıt (alan hataları, şifre kuralları, KVKK metni ve onayı) → çıkış → hatalı şifre → giriş → ad düzenleme → hesabı silme |
 | Apple ile giriş | Apple penceresi açılıyor; Apple hesabıyla uçtan uca giriş **denenmedi** (ücretli geliştirici hesabı ve simülatörde Apple hesabı gerekir). Hesap tarafı birim testlerle doğrulandı |
-| Gerçek cihazda kamera ile QR okuma | **Denenmedi** (simülatörde kamera yok) |
+| Gerçek cihazda kamera ile QR okuma | Denendi: iPhone 17, iOS 27.2.1. Mekân kodu kamerayla okutuldu, rezervasyona giriş yapıldı |
 
 ## 11. Rapor için notlar
 
