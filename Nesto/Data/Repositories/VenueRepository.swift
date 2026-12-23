@@ -3,7 +3,9 @@
 //  Nesto
 //
 
+import Combine
 import Foundation
+import SwiftData
 
 // MARK: - VenueRepositoryProtocol
 
@@ -42,5 +44,120 @@ final class SampleVenueRepository: VenueRepositoryProtocol {
 
     func venue(id: String) async throws -> VenueWithTables? {
         try await venues().first { $0.venue.id == id }
+    }
+}
+
+// MARK: - VenueStoreProtocol
+
+/// Mekânların yazılabilir kaynağı: yönetici mekân ekler ve sahip atar.
+///
+/// Okuma tarafı `VenueRepositoryProtocol` ile aynıdır; ekranlar mekânın koddan mı
+/// veritabanından mı geldiğini bilmez.
+protocol VenueStoreProtocol: VenueRepositoryProtocol {
+    var changes: AnyPublisher<Void, Never> { get }
+    /// Eşzamanlı okuma; rezervasyon kuralları her kontrolde güncel mekân listesini kullanır.
+    func allVenues() throws -> [VenueWithTables]
+    func insert(_ item: VenueWithTables, ownerAccountId: String?) throws
+    func setOwner(_ accountId: String?, of venueId: String) throws
+    func ownerId(of venueId: String) throws -> String?
+    func venues(ownedBy accountId: String) throws -> [VenueWithTables]
+}
+
+// MARK: - SwiftDataVenueRepository
+
+/// Mekânları SwiftData'da saklar. İlk açılışta örnek mekânlar veritabanına yazılır.
+final class SwiftDataVenueRepository: VenueStoreProtocol {
+
+    // MARK: - Properties
+
+    private let context: ModelContext
+    private let now: () -> Date
+    private let changeSubject = PassthroughSubject<Void, Never>()
+    /// Mekânlar sık okunur, nadiren değişir; her yazmada temizlenir.
+    private var cache: [VenueWithTables]?
+
+    var changes: AnyPublisher<Void, Never> {
+        changeSubject.eraseToAnyPublisher()
+    }
+
+    // MARK: - Init
+
+    init(context: ModelContext, now: @escaping () -> Date = Date.init) {
+        self.context = context
+        self.now = now
+    }
+
+    // MARK: - Seeding
+
+    /// Veritabanında olmayan örnek mekânları ekler; var olanlara (ve sahiplerine) dokunmaz.
+    func seedIfNeeded(_ venues: [VenueWithTables]) {
+        guard let existing = try? Set(context.fetch(FetchDescriptor<VenueRecord>()).map(\.id)) else { return }
+        let missing = venues.enumerated().filter { !existing.contains($0.element.venue.id) }
+        guard !missing.isEmpty else { return }
+        for (index, item) in missing {
+            context.insert(VenueRecord(item: item, ownerAccountId: nil, sortOrder: index, createdAt: now()))
+        }
+        try? context.save()
+        cache = nil
+    }
+
+    // MARK: - VenueRepositoryProtocol
+
+    func venues() async throws -> [VenueWithTables] {
+        try allVenues()
+    }
+
+    func venue(id: String) async throws -> VenueWithTables? {
+        try record(id)?.item
+    }
+
+    // MARK: - VenueStoreProtocol
+
+    func allVenues() throws -> [VenueWithTables] {
+        if let cache { return cache }
+        let loaded = try records().compactMap(\.item)
+        cache = loaded
+        return loaded
+    }
+
+    func insert(_ item: VenueWithTables, ownerAccountId: String?) throws {
+        let nextOrder = (try records().map(\.sortOrder).max() ?? -1) + 1
+        context.insert(VenueRecord(item: item, ownerAccountId: ownerAccountId, sortOrder: nextOrder, createdAt: now()))
+        try saveAndNotify()
+    }
+
+    func setOwner(_ accountId: String?, of venueId: String) throws {
+        guard let record = try record(venueId) else { throw ManagementError.venueNotFound }
+        record.ownerAccountId = accountId
+        try saveAndNotify()
+    }
+
+    func ownerId(of venueId: String) throws -> String? {
+        try record(venueId)?.ownerAccountId
+    }
+
+    func venues(ownedBy accountId: String) throws -> [VenueWithTables] {
+        try context.fetch(FetchDescriptor<VenueRecord>(
+            predicate: #Predicate { $0.ownerAccountId == accountId },
+            sortBy: [SortDescriptor(\.sortOrder)]
+        )).compactMap(\.item)
+    }
+
+    // MARK: - Helpers
+
+    private func records() throws -> [VenueRecord] {
+        try context.fetch(FetchDescriptor<VenueRecord>(sortBy: [SortDescriptor(\.sortOrder)]))
+    }
+
+    private func record(_ id: String) throws -> VenueRecord? {
+        var descriptor = FetchDescriptor<VenueRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    private func saveAndNotify() throws {
+        try context.save()
+        cache = nil
+        changeSubject.send()
     }
 }

@@ -115,8 +115,10 @@ final class AuthService: AuthServiceProtocol {
             try? credentials.delete(for: account.id)
             throw AuthError.storageFailed
         }
-        begin(account)
-        return account
+        // Kayıttan sonra yeniden okunur: rolü (ör. ilk hesabın yönetici olması) repository belirler.
+        let stored = (try? accounts.account(id: account.id)) ?? account
+        begin(stored)
+        return stored
     }
 
     // MARK: - Sign In
@@ -179,8 +181,9 @@ final class AuthService: AuthServiceProtocol {
         } catch {
             throw AuthError.storageFailed
         }
-        begin(account)
-        return account
+        let stored = (try? accounts.account(id: account.id)) ?? account
+        begin(stored)
+        return stored
     }
 
     // MARK: - Account
