@@ -13,12 +13,14 @@ protocol AdminPanelViewModelInterface: BaseViewModelProtocol {
     var errorMessage: String? { get set }
     func didTapAddVenue()
     func assignOwner(email: String, to venue: ManagedVenue)
+    func didTapEdit(_ venue: ManagedVenue)
+    func didConfirmDelete(_ venue: ManagedVenue)
     func retry()
 }
 
 // MARK: - AdminPanelViewModel
 
-/// Yöneticinin mekân (firma) listesi: firma ekleme ve sahip atama.
+/// Yöneticinin mekân (firma) listesi: firma ekleme, düzenleme, silme ve sahip atama.
 final class AdminPanelViewModel: BaseViewModel<AdminPanelRouter>, AdminPanelViewModelInterface {
 
     // MARK: - Published Properties
@@ -52,6 +54,21 @@ final class AdminPanelViewModel: BaseViewModel<AdminPanelRouter>, AdminPanelView
         Task { [weak self] in
             do {
                 try await management.assignOwner(email: email, to: venue.id)
+            } catch {
+                self?.errorMessage = Self.message(for: error)
+            }
+        }
+    }
+
+    func didTapEdit(_ venue: ManagedVenue) {
+        router.presentEditVenue(venue.item)
+    }
+
+    func didConfirmDelete(_ venue: ManagedVenue) {
+        let management = dependencies.management
+        Task { [weak self] in
+            do {
+                try await management.deleteVenue(venue.id, now: Date())
             } catch {
                 self?.errorMessage = Self.message(for: error)
             }

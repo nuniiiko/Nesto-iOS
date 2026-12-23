@@ -9,11 +9,12 @@ final class AddVenueRouter: BaseRouter {
 
     // MARK: - Module
 
-    static func createModule(dependencies: AppDependencies) -> UIViewController {
+    /// - Parameter editing: Verilirse form bu mekânı düzenler; yoksa yeni firma ekler.
+    static func createModule(dependencies: AppDependencies, editing: VenueWithTables? = nil) -> UIViewController {
         let router = AddVenueRouter(dependencies: dependencies)
-        let viewModel = AddVenueViewModel(router: router)
+        let viewModel = AddVenueViewModel(router: router, editing: editing)
         let contentView = AddVenueView(viewModel: viewModel)
-        return AddVenueViewController(contentView: contentView, viewModel: viewModel, title: "Firma ekle")
+        return AddVenueViewController(contentView: contentView, viewModel: viewModel, title: editing == nil ? "Firma ekle" : "Firmayı düzenle")
     }
 
     // MARK: - Navigation

@@ -10,6 +10,8 @@ import Foundation
 // MARK: - LoginViewModelInterface
 
 protocol LoginViewModelInterface: BaseViewModelProtocol {
+    /// Giriş türü: kullanıcı, işletme sahibi ya da yönetici. Hesap yalnızca kendi rolünün girişinden girer.
+    var portal: AccountRole { get set }
     var email: String { get set }
     var password: String { get set }
     var isSubmitting: Bool { get }
@@ -29,6 +31,7 @@ final class LoginViewModel: AuthFormViewModel<LoginRouter>, LoginViewModelInterf
 
     // MARK: - Published Properties
 
+    @Published var portal: AccountRole = .user { didSet { errorMessage = nil } }
     /// Kullanıcı yazmaya başlayınca önceki hata kaybolur.
     @Published var email = "" { didSet { errorMessage = nil } }
     @Published var password = "" { didSet { errorMessage = nil } }
@@ -45,7 +48,8 @@ final class LoginViewModel: AuthFormViewModel<LoginRouter>, LoginViewModelInterf
         guard canSubmit else { return }
         let email = email
         let password = password
-        submit { try await $0.signIn(email: email, password: password) }
+        let portal = portal
+        submit { try await $0.signIn(email: email, password: password, portal: portal) }
     }
 
     func didTapSignUp() {

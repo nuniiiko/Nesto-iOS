@@ -13,6 +13,7 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
     // MARK: - Properties
 
     @ObservedObject var viewModel: ViewModel
+    @State private var deletingVenue: OwnedVenue?
 
     // MARK: - Body
 
@@ -47,6 +48,26 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
             }
         }
         .background(NestoColor.background)
+        .confirmationDialog(
+            "Firma silinsin mi?",
+            isPresented: Binding(get: { deletingVenue != nil }, set: { if !$0 { deletingVenue = nil } }),
+            titleVisibility: .visible,
+            presenting: deletingVenue
+        ) { venue in
+            Button("\(venue.item.venue.name) firmasını sil", role: .destructive) { viewModel.didConfirmDelete(venue) }
+            Button("Vazgeç", role: .cancel) { }
+        } message: { _ in
+            Text("Firma uygulamadan kaldırılır ve kullanıcılar artık rezervasyon yapamaz. Yaklaşan rezervasyon varsa silinemez.")
+        }
+        .alert(
+            "İşlem yapılamadı",
+            isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
+            ),
+            actions: { Button("Tamam", role: .cancel) { } },
+            message: { Text(viewModel.errorMessage ?? "") }
+        )
     }
 
     // MARK: - Sections
@@ -61,6 +82,10 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
             Label("Giriş kodu: \(venue.checkInCode)", systemImage: "qrcode")
                 .nestoFont(.small)
                 .foregroundStyle(NestoColor.textSecondary)
+            VenueManageButtons(
+                onEdit: { viewModel.didTapEdit(owned) },
+                onDelete: { deletingVenue = owned }
+            )
             if owned.today.isEmpty {
                 Text("Bugün için rezervasyon yok.")
                     .nestoFont(.body)
