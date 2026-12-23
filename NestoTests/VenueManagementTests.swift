@@ -51,6 +51,23 @@ struct VenueManagementTests {
         VenueManagementService(accounts: SwiftDataAccountRepository(context: context), venues: store, reservations: reservations, session: session)
     }
 
+    /// Testte gerçek yönetici şifresi kullanılmaz: aynı hesap, testin bildiği bir şifreyle hazırlanır.
+    private static let adminPassword = "Yonetim2026!"
+
+    private func prepareAdmin() throws {
+        try AuthService.prepareAdminAccount(
+            accounts: SwiftDataAccountRepository(context: context),
+            credentials: credentials,
+            account: AdminAccount.account(createdAt: TestClock.date(9)),
+            passwordHash: try PasswordHasher(iterations: 1_000).makeHash(for: Self.adminPassword)
+        )
+    }
+
+    private func signInAsAdmin(_ auth: AuthService) async throws {
+        try prepareAdmin()
+        _ = try await auth.signIn(email: AdminAccount.email, password: Self.adminPassword)
+    }
+
     private func draft(name: String = "Kitap Evi", ownerEmail: String = "") -> VenueDraft {
         var draft = VenueDraft()
         draft.name = name
@@ -62,26 +79,49 @@ struct VenueManagementTests {
 
     // MARK: - Roles
 
-    @Test("Cihazdaki ilk hesap yönetici olur, sonraki hesaplar kullanıcı")
-    func firstAccountIsAdmin() async throws {
+    @Test("Yönetici kodda tanımlı hesaptır; kayıt olan herkes kullanıcıdır")
+    func fixedAdminAccount() async throws {
         let auth = makeAuth()
-        #expect(try await auth.signUp(TestAuth.validForm()).role == .admin)
+        try await signInAsAdmin(auth)
+        #expect(auth.currentAccount?.id == AdminAccount.id)
+        #expect(auth.currentAccount?.role == .admin)
         auth.signOut()
-        #expect(try await auth.signUp(TestAuth.validForm(email: "ali@ornek.com")).role == .user)
+
+        // Cihazdaki ilk kayıt bile yönetici olmaz.
+        #expect(try await auth.signUp(TestAuth.validForm()).role == .user)
+        auth.signOut()
+        // Yöneticinin e-postasıyla yeni hesap açılamaz.
+        await #expect(throws: AuthError.emailInUse) { try await auth.signUp(TestAuth.validForm(email: AdminAccount.email)) }
     }
 
-    @Test("Rollerden önce açılmış hesaplarda en eski hesap yönetici yapılır")
-    func ensureAdminPromotesOldest() async throws {
+    @Test("Eski sürümde yönetici olan hesaplar geri alınır; mekân sahibi olan işletme sahibi olur")
+    func previousAdminsAreDemoted() async throws {
         let auth = makeAuth()
-        let oldest = try await auth.signUp(TestAuth.validForm())
+        let ayse = try await auth.signUp(TestAuth.validForm())
         auth.signOut()
-        _ = try await auth.signUp(TestAuth.validForm(email: "ali@ornek.com"))
+        let ali = try await auth.signUp(TestAuth.validForm(email: "ali@ornek.com"))
+        auth.signOut()
 
-        // Eski sürümden gelen veriyi taklit et: hiç yönetici yok.
+        // Önceki sürümü taklit et: iki hesap da yönetici, Ali bir mekânın sahibi.
         let accounts = SwiftDataAccountRepository(context: context)
-        try accounts.setRole(.user, of: oldest.id)
-        try accounts.ensureAdminExists()
-        #expect(try accounts.account(id: oldest.id)?.role == .admin)
+        try accounts.setRole(.admin, of: ayse.id)
+        try accounts.setRole(.admin, of: ali.id)
+        try makeStore().setOwner(ali.id, of: "satir-arasi")
+
+        try prepareAdmin()
+        try prepareAdmin()
+        #expect(try accounts.account(id: ayse.id)?.role == .user)
+        #expect(try accounts.account(id: ali.id)?.role == .owner)
+        #expect(try accounts.account(id: AdminAccount.id)?.role == .admin)
+        #expect(try context.fetch(FetchDescriptor<AccountRecord>()).filter { $0.role == .admin }.count == 1)
+    }
+
+    @Test("Kodda yönetici şifresi değil, yalnızca özeti vardır")
+    func adminPasswordIsHashed() {
+        let stored = AdminAccount.passwordHash
+        #expect(stored.iterations == PasswordHasher.recommendedIterations)
+        #expect(stored.salt.count == 16)
+        #expect(stored.hash.count == 32)
     }
 
     // MARK: - Venue Storage
@@ -101,11 +141,9 @@ struct VenueManagementTests {
     @Test("Yönetici firma ekler; sahibi işletme sahibi olur, yeni mekân rezerve edilebilir ve sahibin panelinde görünür")
     func adminAddsVenue() async throws {
         let auth = makeAuth()
-        _ = try await auth.signUp(TestAuth.validForm())
-        auth.signOut()
         let owner = try await auth.signUp(TestAuth.validForm(email: "sahip@ornek.com"))
         auth.signOut()
-        _ = try await auth.signIn(email: "ayse@ornek.com", password: "Masa2026!")
+        try await signInAsAdmin(auth)
 
         let store = makeStore()
         let reservations = makeReservations(store)
@@ -146,11 +184,9 @@ struct VenueManagementTests {
     @Test("Var olan mekâna sahip atanır; kayıtlı olmayan e-posta reddedilir")
     func assignOwner() async throws {
         let auth = makeAuth()
-        _ = try await auth.signUp(TestAuth.validForm())
-        auth.signOut()
         let owner = try await auth.signUp(TestAuth.validForm(email: "sahip@ornek.com"))
         auth.signOut()
-        _ = try await auth.signIn(email: "ayse@ornek.com", password: "Masa2026!")
+        try await signInAsAdmin(auth)
 
         let store = makeStore()
         let service = makeService(store, makeReservations(store))
@@ -162,8 +198,7 @@ struct VenueManagementTests {
     @Test("Kullanıcı rolündeki hesap yönetim işlemlerini yapamaz")
     func userIsNotAuthorized() async throws {
         let auth = makeAuth()
-        _ = try await auth.signUp(TestAuth.validForm())
-        auth.signOut()
+        try prepareAdmin()
         _ = try await auth.signUp(TestAuth.validForm(email: "ali@ornek.com"))
 
         let store = makeStore()

@@ -70,16 +70,17 @@ final class AppDependencies {
         let venueStore = SwiftDataVenueRepository(context: context)
         venueStore.seedIfNeeded(venues)
 
-        // Rollerden önce açılmış hesaplar varsa en eskisi yönetici olur.
+        // Tek yönetici kodda tanımlı hesaptır (AdminAccount); oturum geri yüklenmeden önce hazırlanır.
         let accounts = SwiftDataAccountRepository(context: context)
-        try? accounts.ensureAdminExists()
+        let credentials = KeychainCredentialStore()
+        try? AuthService.prepareAdminAccount(accounts: accounts, credentials: credentials)
 
         let client = Client()
         let session = SessionStore()
         let reminderScheduler = NotificationReminderScheduler()
         let authService = AuthService(
             accounts: accounts,
-            credentials: KeychainCredentialStore(),
+            credentials: credentials,
             session: session,
             appleState: AppleIDStateChecker(),
             reminderScheduler: reminderScheduler
