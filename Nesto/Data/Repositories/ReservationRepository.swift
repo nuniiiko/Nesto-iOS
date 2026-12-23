@@ -236,7 +236,10 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
                 return BusyInterval(tableId: record.tableId, range: MinuteRange(start: start.minutes, end: start.minutes + duration))
             }
 
-        let others = simulator.busyIntervals(for: item.tables, open: open, dateKey: dateKey)
+        // Örnek doluluk yalnızca örnek mekânlar içindir; yöneticinin eklediği firmada gerçek rezervasyonlar görünür.
+        let isSample = SampleVenues.all.contains { $0.venue.id == item.venue.id }
+        let simulated = isSample ? simulator.busyIntervals(for: item.tables, open: open, dateKey: dateKey) : []
+        let others = simulated
             .filter { other in !own.contains { $0.tableId == other.tableId && $0.range.overlaps(other.range) } }
 
         return (own + others).sorted { $0.range.start < $1.range.start }
