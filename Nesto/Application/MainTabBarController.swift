@@ -22,6 +22,9 @@ enum MainTab: Int, CaseIterable {
     case discover
     case reservations
     case profile
+    /// Yalnızca yönetici ("Yönetim") ve işletme sahibi ("İşletmem") görür. En sonda olduğu için
+    /// diğer sekmelerin sırası değişmez.
+    case management
 
     var title: String {
         switch self {
@@ -29,6 +32,7 @@ enum MainTab: Int, CaseIterable {
         case .discover: return "Keşfet"
         case .reservations: return "Rezervasyonlar"
         case .profile: return "Profil"
+        case .management: return "Yönetim"
         }
     }
 
@@ -38,6 +42,7 @@ enum MainTab: Int, CaseIterable {
         case .discover: return "magnifyingglass"
         case .reservations: return "lamp.desk"
         case .profile: return "person"
+        case .management: return "building.2"
         }
     }
 
@@ -64,20 +69,29 @@ final class MainTabBarController: UITabBarController, TabNavigating {
         let discover = DiscoverRouter.createModule(dependencies: dependencies)
         discoverInput = discover.input
 
-        let roots: [MainTab: UIViewController] = [
+        var roots: [MainTab: UIViewController] = [
             .home: HomeRouter.createModule(dependencies: dependencies),
             .discover: discover.viewController,
             .reservations: ReservationsRouter.createModule(dependencies: dependencies),
             .profile: ProfileRouter.createModule(dependencies: dependencies)
         ]
 
+        // Sekmeler her oturumda yeniden kurulur; rol oturum açan hesaptan okunur.
+        let role = dependencies.authService.currentAccount?.role ?? .user
+        switch role {
+        case .admin: roots[.management] = AdminPanelRouter.createModule(dependencies: dependencies)
+        case .owner: roots[.management] = OwnerPanelRouter.createModule(dependencies: dependencies)
+        case .user: break
+        }
+
         viewControllers = MainTab.allCases.compactMap { tab in
             guard let root = roots[tab] else { return nil }
             let navigationController = NestoNavigationController(rootViewController: root)
+            let isOwnerPanel = tab == .management && role == .owner
             navigationController.tabBarItem = UITabBarItem(
-                title: tab.title,
-                image: UIImage(systemName: tab.symbolName),
-                selectedImage: UIImage(systemName: tab.selectedSymbolName)
+                title: isOwnerPanel ? "İşletmem" : tab.title,
+                image: UIImage(systemName: isOwnerPanel ? "storefront" : tab.symbolName),
+                selectedImage: UIImage(systemName: isOwnerPanel ? "storefront.fill" : tab.selectedSymbolName)
             )
             return navigationController
         }

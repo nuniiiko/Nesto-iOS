@@ -24,6 +24,8 @@ final class AppDependencies {
     let catalog: VenueCatalogServiceProtocol
     let weatherService: WeatherServiceProtocol
     let reminderScheduler: ReminderSchedulerProtocol
+    /// Yönetici ve işletme sahibi işlemleri (rol denetimi burada).
+    let management: VenueManagementServiceProtocol
 
     /// Arayüz, örnek veriyi gerçek gibi göstermemek için bu bayrağa bakar.
     let usesSampleData: Bool
@@ -39,6 +41,7 @@ final class AppDependencies {
         profileRepository: ProfileRepositoryProtocol,
         weatherService: WeatherServiceProtocol,
         reminderScheduler: ReminderSchedulerProtocol,
+        management: VenueManagementServiceProtocol,
         usesSampleData: Bool
     ) {
         self.modelContainer = modelContainer
@@ -50,6 +53,7 @@ final class AppDependencies {
         self.catalog = VenueCatalogService(venueRepository: venueRepository, reservationRepository: reservationRepository)
         self.weatherService = weatherService
         self.reminderScheduler = reminderScheduler
+        self.management = management
         self.usesSampleData = usesSampleData
     }
 
@@ -62,30 +66,45 @@ final class AppDependencies {
         let venues = SampleVenues.all
         SampleDataSeeder.seedIfNeeded(context: context, venues: venues, now: .now)
 
+        // Mekânlar artık veritabanında: örnek mekânlar ilk açılışta yazılır, yönetici yenilerini ekler.
+        let venueStore = SwiftDataVenueRepository(context: context)
+        venueStore.seedIfNeeded(venues)
+
+        // Rollerden önce açılmış hesaplar varsa en eskisi yönetici olur.
+        let accounts = SwiftDataAccountRepository(context: context)
+        try? accounts.ensureAdminExists()
+
         let client = Client()
         let session = SessionStore()
         let reminderScheduler = NotificationReminderScheduler()
         let authService = AuthService(
-            accounts: SwiftDataAccountRepository(context: context),
+            accounts: accounts,
             credentials: KeychainCredentialStore(),
             session: session,
             appleState: AppleIDStateChecker(),
             reminderScheduler: reminderScheduler
         )
+        let reservationRepository = SwiftDataReservationRepository(
+            context: context,
+            session: session,
+            venueProvider: { (try? venueStore.allVenues()) ?? venues },
+            simulator: OccupancySimulator()
+        )
         return AppDependencies(
             modelContainer: container,
             client: client,
             authService: authService,
-            venueRepository: SampleVenueRepository(venues: venues),
-            reservationRepository: SwiftDataReservationRepository(
-                context: context,
-                session: session,
-                venues: venues,
-                simulator: OccupancySimulator()
-            ),
+            venueRepository: venueStore,
+            reservationRepository: reservationRepository,
             profileRepository: SwiftDataProfileRepository(context: context, session: session),
             weatherService: WeatherService(client: client),
             reminderScheduler: reminderScheduler,
+            management: VenueManagementService(
+                accounts: accounts,
+                venues: venueStore,
+                reservations: reservationRepository,
+                session: session
+            ),
             usesSampleData: true
         )
     }
