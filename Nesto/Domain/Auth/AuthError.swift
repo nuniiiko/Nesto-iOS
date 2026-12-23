@@ -17,8 +17,6 @@ nonisolated enum AuthError: Error, Equatable {
     case appleSignInFailed
     case notSignedIn
     case storageFailed
-    /// Doğru şifreyle ama hesabın rolüne ait olmayan girişten denendi (ör. işletme hesabı kullanıcı girişinden).
-    case wrongPortal(AccountRole)
 }
 
 extension AuthError: LocalizedError {
@@ -41,8 +39,6 @@ extension AuthError: LocalizedError {
             return "Oturumun kapanmış. Yeniden giriş yap."
         case .storageFailed:
             return "Bilgiler cihaza kaydedilemedi. Yeniden dene."
-        case .wrongPortal(let role):
-            return "Bu bir \(role.noun) hesabı. Yukarıdan \"\(role.portalTitle)\" girişini seç."
         }
     }
 }

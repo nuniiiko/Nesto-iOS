@@ -19,8 +19,6 @@ protocol AuthServiceProtocol: AnyObject {
 
     func signUp(_ form: SignUpForm) async throws -> UserAccount
     func signIn(email: String, password: String) async throws -> UserAccount
-    /// Giriş ekranında seçilen girişe göre: hesabın rolü bu girişe ait değilse oturum açılmaz.
-    func signIn(email: String, password: String, portal: AccountRole) async throws -> UserAccount
     func signInWithApple(_ credential: AppleCredential) async throws -> UserAccount
     func updateName(firstName: String, lastName: String) async throws
     func signOut()
@@ -142,21 +140,6 @@ final class AuthService: AuthServiceProtocol {
     // MARK: - Sign In
 
     func signIn(email: String, password: String) async throws -> UserAccount {
-        let account = try await authenticate(email: email, password: password)
-        begin(account)
-        return account
-    }
-
-    func signIn(email: String, password: String, portal: AccountRole) async throws -> UserAccount {
-        let account = try await authenticate(email: email, password: password)
-        // Rol, şifre doğrulandıktan sonra söylenir: yanlış şifreyle hesabın türü öğrenilemez.
-        guard account.role == portal else { throw AuthError.wrongPortal(account.role) }
-        begin(account)
-        return account
-    }
-
-    /// E-posta ve şifreyi doğrular; oturumu açmaz.
-    private func authenticate(email: String, password: String) async throws -> UserAccount {
         let email = CredentialValidator.normalizedEmail(email)
         try checkLock(for: email)
 
@@ -180,6 +163,7 @@ final class AuthService: AuthServiceProtocol {
             throw AuthError.invalidCredentials
         }
         failedAttempts[email] = nil
+        begin(account)
         return account
     }
 

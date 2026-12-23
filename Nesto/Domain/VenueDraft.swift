@@ -27,25 +27,6 @@ struct VenueDraft: Hashable {
 
     static let tableRange = 1...12
 
-    init() { }
-
-    /// Var olan mekânın düzenleme formu. Masalar ve sahip bu formda değişmez.
-    init(editing item: VenueWithTables) {
-        let venue = item.venue
-        name = venue.name
-        district = venue.district
-        address = venue.address == venue.district ? "" : venue.address
-        type = venue.type
-        // Günlere göre farklıysa en çok tekrarlanan saat gösterilir (genellikle hafta içi).
-        let open = venue.hours.compactMap { $0 }
-        if let common = open.max(by: { a, b in open.filter { $0 == a }.count < open.filter { $0 == b }.count }) {
-            openHour = min(max(common.start / 60, 0), 23)
-            closeHour = min(max(common.end / 60, openHour + 1), 24)
-        }
-        tableCount = min(max(item.tables.count, Self.tableRange.lowerBound), Self.tableRange.upperBound)
-        features = Set(item.tables.first?.features ?? [])
-    }
-
     /// Formdaki ilk hata; `nil` ise kaydedilebilir.
     var validationError: String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).count < 2 {
@@ -105,35 +86,6 @@ enum VenueFactory {
             checkInCode: code
         )
         return VenueWithTables(venue: venue, tables: tables(for: id, count: draft.tableCount, features: draft.features))
-    }
-
-    /// Düzenleme formunu mekâna uygular. Kimlik, giriş kodu, masalar ve görseller korunur.
-    /// Saatlere dokunulmadıysa mekânın günlere göre farklı saatleri de korunur.
-    static func applying(_ draft: VenueDraft, to item: VenueWithTables) -> VenueWithTables {
-        let venue = item.venue
-        let name = CredentialValidator.cleanedName(draft.name)
-        let district = CredentialValidator.cleanedName(draft.district)
-        let address = CredentialValidator.cleanedName(draft.address)
-        let original = VenueDraft(editing: item)
-        let hoursChanged = draft.openHour != original.openHour || draft.closeHour != original.closeHour
-        let hours = hoursChanged
-            ? Array(repeating: MinuteRange(start: draft.openHour * 60, end: draft.closeHour * 60), count: 7)
-            : venue.hours
-        let updated = Venue(
-            id: venue.id,
-            name: name,
-            type: draft.type,
-            district: district,
-            address: address.isEmpty ? district : address,
-            summary: venue.summary,
-            photos: venue.photos,
-            plan: venue.plan,
-            hours: hours,
-            utcOffsetMinutes: venue.utcOffsetMinutes,
-            coordinate: venue.coordinate,
-            checkInCode: venue.checkInCode
-        )
-        return VenueWithTables(venue: updated, tables: item.tables)
     }
 
     // MARK: - Helpers

@@ -21,8 +21,4 @@ final class AdminPanelRouter: BaseRouter {
     func presentAddVenue() {
         present(to: AddVenueRouter.createModule(dependencies: dependencies))
     }
-
-    func presentEditVenue(_ item: VenueWithTables) {
-        present(to: AddVenueRouter.createModule(dependencies: dependencies, editing: item))
-    }
 }

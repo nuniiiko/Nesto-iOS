@@ -11,11 +11,8 @@ import Foundation
 protocol OwnerPanelViewModelInterface: BaseViewModelProtocol {
     var state: ViewState<[OwnedVenue]> { get }
     var now: Date { get }
-    var errorMessage: String? { get set }
     func refresh() async
     func retry()
-    func didTapEdit(_ venue: OwnedVenue)
-    func didConfirmDelete(_ venue: OwnedVenue)
 }
 
 // MARK: - OwnerPanelViewModel
@@ -27,7 +24,6 @@ final class OwnerPanelViewModel: BaseViewModel<OwnerPanelRouter>, OwnerPanelView
 
     @Published private(set) var state: ViewState<[OwnedVenue]> = .loading
     @Published private(set) var now = Date()
-    @Published var errorMessage: String?
 
     // MARK: - Lifecycle
 
@@ -53,21 +49,6 @@ final class OwnerPanelViewModel: BaseViewModel<OwnerPanelRouter>, OwnerPanelView
 
     func retry() {
         reload(showsLoading: true)
-    }
-
-    func didTapEdit(_ venue: OwnedVenue) {
-        router.presentEditVenue(venue.item)
-    }
-
-    func didConfirmDelete(_ venue: OwnedVenue) {
-        let management = dependencies.management
-        Task { [weak self] in
-            do {
-                try await management.deleteVenue(venue.id, now: Date())
-            } catch {
-                self?.errorMessage = Self.message(for: error)
-            }
-        }
     }
 
     // MARK: - Loading
