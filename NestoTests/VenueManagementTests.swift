@@ -171,6 +171,14 @@ struct VenueManagementTests {
         )
         #expect(created.venueName == "Kitap Evi")
 
+        // Yeni firmada örnek doluluk yoktur; yalnızca gerçek rezervasyon masayı doldurur.
+        #expect(busy.isEmpty)
+        let busyAfter = try await reservations.busyIntervals(for: item, on: TestClock.tuesday, excluding: nil)
+        #expect(busyAfter.map(\.tableId) == [slot.0.id])
+        // Örnek mekânlarda örnek doluluk sürer.
+        let sample = try #require(SampleVenues.all.first)
+        #expect(try await !reservations.busyIntervals(for: sample, on: TestClock.tuesday, excluding: nil).isEmpty)
+
         // Sahip kendi mekânının bugünkü rezervasyonunu görür (kimin yaptığını değil).
         auth.signOut()
         _ = try await auth.signIn(email: "sahip@ornek.com", password: "Masa2026!")

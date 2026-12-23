@@ -42,7 +42,17 @@ struct CheckInValidatorTests {
     func waitingTimeText() {
         #expect(TimeText.waitingTime(45) == "45 dakika")
         #expect(TimeText.waitingTime(190) == "3 saat 10 dakika")
-        #expect(TimeText.waitingTime(2_236) == "2 gün")
+        // 37 saat yarına denk gelir; "2 gün" diye yuvarlanmaz.
+        #expect(TimeText.waitingTime(2_236) == "1 gün 13 saat")
+        #expect(TimeText.waitingTime(1_440) == "1 gün")
+        #expect(TimeText.waitingTime(2_880) == "2 gün")
+    }
+
+    @Test("Sıfır süre boş metin değil, \"0 dakika\" olarak yazılır")
+    func zeroDurationText() {
+        #expect(TimeText.duration(0) == "0 dakika")
+        #expect(TimeText.duration(60) == "1 saat")
+        #expect(TimeText.duration(150) == "2 saat 30 dakika")
     }
 
     @Test("Tolerans geçtikten sonra giriş yapılamaz")

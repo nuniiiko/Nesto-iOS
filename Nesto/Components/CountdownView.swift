@@ -17,19 +17,29 @@ struct CountdownView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             if let countdown = ReservationRules.countdown(of: reservation, now: context.date) {
-                HStack(spacing: Spacing.one) {
-                    Image(systemName: "timer")
-                    Text(countdown.title)
-                    Text(TimeText.countdown(countdown.remaining))
-                        .fontWeight(.bold)
-                        .monospacedDigit()
-                        .foregroundStyle(valueColor)
+                // "1 gün 13 saat" gibi uzun süreler dar satırda bölünmesin diye önce simge bırakılır.
+                ViewThatFits(in: .horizontal) {
+                    row(countdown, showsIcon: true)
+                    row(countdown, showsIcon: false)
                 }
                 .nestoFont(.smallStrong)
                 .foregroundStyle(titleColor)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.updatesFrequently)
             }
+        }
+    }
+
+    private func row(_ countdown: ReservationCountdown, showsIcon: Bool) -> some View {
+        HStack(spacing: Spacing.one) {
+            if showsIcon {
+                Image(systemName: "timer")
+            }
+            Text(countdown.title)
+            Text(TimeText.countdown(countdown.remaining))
+                .fontWeight(.bold)
+                .monospacedDigit()
+                .foregroundStyle(valueColor)
         }
     }
 }
