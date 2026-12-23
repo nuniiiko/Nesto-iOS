@@ -73,6 +73,8 @@ struct LoginView<ViewModel: LoginViewModelInterface>: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: Spacing.three) {
+            portalPicker
+
             AuthTextField(title: "E-posta", text: $viewModel.email, kind: .email, prompt: "ad@ornek.com")
                 .focused($focusedField, equals: .email)
                 .submitLabel(.next)
@@ -93,22 +95,52 @@ struct LoginView<ViewModel: LoginViewModelInterface>: View {
             }
             .disabled(!viewModel.canSubmit)
 
-            AuthDivider()
+            // Kayıt ve Apple ile giriş yalnızca kullanıcılar içindir.
+            if viewModel.portal == .user {
+                AuthDivider()
 
-            AppleSignInButtonView(kind: .signIn, onCompletion: viewModel.didCompleteAppleSignIn)
-                .disabled(viewModel.isSubmitting)
+                AppleSignInButtonView(kind: .signIn, onCompletion: viewModel.didCompleteAppleSignIn)
+                    .disabled(viewModel.isSubmitting)
 
-            PrivacyNoticeFootnote(prefix: "Apple ile devam ederek", action: viewModel.didTapPrivacyNotice)
+                PrivacyNoticeFootnote(prefix: "Apple ile devam ederek", action: viewModel.didTapPrivacyNotice)
 
-            HStack(spacing: Spacing.one) {
-                Text("Hesabın yok mu?")
-                    .foregroundStyle(NestoColor.textSecondary)
-                Button("Kayıt ol", action: viewModel.didTapSignUp)
-                    .fontWeight(.semibold)
+                HStack(spacing: Spacing.one) {
+                    Text("Hesabın yok mu?")
+                        .foregroundStyle(NestoColor.textSecondary)
+                    Button("Kayıt ol", action: viewModel.didTapSignUp)
+                        .fontWeight(.semibold)
+                }
+                .nestoFont(.body)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: Metrics.minTouchSize)
             }
-            .nestoFont(.body)
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: Metrics.minTouchSize)
+        }
+    }
+
+    // MARK: - Portal
+
+    private var portalPicker: some View {
+        VStack(alignment: .leading, spacing: Spacing.one) {
+            Picker("Giriş türü", selection: $viewModel.portal) {
+                ForEach(AccountRole.allCases, id: \.self) { role in
+                    Text(role.portalTitle).tag(role)
+                }
+            }
+            .pickerStyle(.segmented)
+            if let hint = portalHint {
+                Text(hint)
+                    .nestoFont(.small)
+                    .foregroundStyle(NestoColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var portalHint: String? {
+        switch viewModel.portal {
+        case .user: return nil
+        case .owner: return "Yöneticinin firmana atadığı hesapla gir. Hesabın yoksa önce kullanıcı olarak kayıt ol, sonra yöneticiden atama iste."
+        case .admin: return "Yalnızca Nesto yöneticisi içindir."
         }
     }
 }

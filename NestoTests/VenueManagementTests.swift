@@ -217,6 +217,144 @@ struct VenueManagementTests {
         #expect(try store.allVenues().count == SampleVenues.all.count)
     }
 
+    // MARK: - Portals
+
+    @Test("Her hesap yalnızca kendi rolünün girişinden girer; sekmeleri de rolüne göredir")
+    func portalSignIn() async throws {
+        let auth = makeAuth()
+        try prepareAdmin()
+        _ = try await auth.signUp(TestAuth.validForm(email: "ali@ornek.com"))
+        auth.signOut()
+        let owner = try await auth.signUp(TestAuth.validForm(email: "sahip@ornek.com"))
+        auth.signOut()
+        try makeStore().setOwner(owner.id, of: "satir-arasi")
+        try SwiftDataAccountRepository(context: context).setRole(.owner, of: owner.id)
+
+        // Yanlış girişte oturum açılmaz ve doğru giriş söylenir.
+        await #expect(throws: AuthError.wrongPortal(.owner)) {
+            try await auth.signIn(email: "sahip@ornek.com", password: "Masa2026!", portal: .user)
+        }
+        #expect(auth.currentAccount == nil)
+        await #expect(throws: AuthError.wrongPortal(.user)) {
+            try await auth.signIn(email: "ali@ornek.com", password: "Masa2026!", portal: .owner)
+        }
+        await #expect(throws: AuthError.wrongPortal(.admin)) {
+            try await auth.signIn(email: AdminAccount.email, password: Self.adminPassword, portal: .user)
+        }
+        // Şifre yanlışsa hesabın türü söylenmez.
+        await #expect(throws: AuthError.invalidCredentials) {
+            try await auth.signIn(email: "sahip@ornek.com", password: "Yanlis2026!", portal: .user)
+        }
+        #expect(auth.currentAccount == nil)
+
+        #expect(try await auth.signIn(email: "sahip@ornek.com", password: "Masa2026!", portal: .owner).role == .owner)
+        auth.signOut()
+        #expect(try await auth.signIn(email: AdminAccount.email, password: Self.adminPassword, portal: .admin).role == .admin)
+        auth.signOut()
+        #expect(try await auth.signIn(email: "ali@ornek.com", password: "Masa2026!", portal: .user).role == .user)
+
+        // İşletme sahibi ve yönetici masa ayırtma sekmelerini görmez.
+        #expect(MainTab.tabs(for: .user) == [.home, .discover, .reservations, .profile])
+        #expect(MainTab.tabs(for: .owner) == [.management, .profile])
+        #expect(MainTab.tabs(for: .admin) == [.management, .profile])
+    }
+
+    // MARK: - Edit & Delete
+
+    @Test("İşletme sahibi yalnızca kendi firmasını düzenler; masalar, giriş kodu ve görseller korunur")
+    func ownerEditsOwnVenue() async throws {
+        let auth = makeAuth()
+        let owner = try await auth.signUp(TestAuth.validForm(email: "sahip@ornek.com"))
+        let store = makeStore()
+        let service = makeService(store, makeReservations(store))
+        try store.setOwner(owner.id, of: "satir-arasi")
+        try SwiftDataAccountRepository(context: context).setRole(.owner, of: owner.id)
+        let original = try #require(try store.allVenues().first { $0.venue.id == "satir-arasi" })
+
+        // Saatlere dokunulmadan kaydedilirse günlere göre farklı saatler korunur.
+        var form = VenueDraft(editing: original)
+        #expect(form.name == original.venue.name)
+        form.name = "Satır Arası Moda"
+        form.district = "Moda"
+        let renamed = try await service.updateVenue("satir-arasi", with: form)
+        #expect(renamed.venue.name == "Satır Arası Moda")
+        #expect(renamed.venue.hours == original.venue.hours)
+        #expect(renamed.tables == original.tables)
+        #expect(renamed.venue.photos == original.venue.photos)
+        #expect(renamed.venue.checkInCode == original.venue.checkInCode)
+        #expect(try store.allVenues().first { $0.venue.id == "satir-arasi" } == renamed)
+        #expect(try store.ownerId(of: "satir-arasi") == owner.id)
+
+        // Saat değişirse her gün aynı saat olur.
+        form.openHour = 8
+        form.closeHour = 20
+        let rehoured = try await service.updateVenue("satir-arasi", with: form)
+        #expect(rehoured.venue.hours == Array(repeating: MinuteRange(start: 8 * 60, end: 20 * 60), count: 7))
+
+        // Başkasının firması düzenlenemez; geçersiz form reddedilir.
+        let other = try #require(SampleVenues.all.first { $0.venue.id != "satir-arasi" })
+        await #expect(throws: ManagementError.notAuthorized) { try await service.updateVenue(other.venue.id, with: form) }
+        await #expect(throws: ManagementError.notAuthorized) { try await service.deleteVenue(other.venue.id, now: TestClock.date(10)) }
+        form.name = ""
+        await #expect(throws: ManagementError.invalidDraft("Firma adı en az iki karakter olmalı.")) {
+            try await service.updateVenue("satir-arasi", with: form)
+        }
+
+        // Kullanıcı rolündeki hesap hiçbir firmayı düzenleyemez.
+        auth.signOut()
+        _ = try await auth.signUp(TestAuth.validForm(email: "ali@ornek.com"))
+        await #expect(throws: ManagementError.notAuthorized) { try await service.updateVenue("satir-arasi", with: VenueDraft(editing: original)) }
+        await #expect(throws: ManagementError.notAuthorized) { try await service.deleteVenue("satir-arasi", now: TestClock.date(10)) }
+    }
+
+    @Test("Yaklaşan rezervasyonu olan firma silinemez; silinen firma geri gelmez ve kimliği yeniden verilmez")
+    func deleteVenueRules() async throws {
+        let auth = makeAuth()
+        _ = try await auth.signUp(TestAuth.validForm(email: "sahip@ornek.com"))
+        auth.signOut()
+        try await signInAsAdmin(auth)
+        let store = makeStore()
+        let reservations = makeReservations(store)
+        let service = makeService(store, reservations)
+        let item = try await service.addVenue(draft(ownerEmail: "sahip@ornek.com"))
+
+        // Bugün 12:00 için masa ayırtılır (saat şu an 10:00).
+        let start = VenueClock.instant(of: LocalTime(dateKey: TestClock.tuesday, minutes: 12 * 60), offsetMinutes: 180)
+        let booked = try await reservations.create(
+            NewReservation(venueId: item.venue.id, tableId: try #require(item.tables.first).id, startsAt: start, endsAt: start.addingTimeInterval(60 * 60)),
+            now: TestClock.date(10)
+        )
+
+        // Sahip kendi firmasını silmek ister: yaklaşan rezervasyon olduğu için reddedilir.
+        auth.signOut()
+        _ = try await auth.signIn(email: "sahip@ornek.com", password: "Masa2026!", portal: .owner)
+        await #expect(throws: ManagementError.venueHasUpcomingReservations(1)) {
+            try await service.deleteVenue(item.venue.id, now: TestClock.date(10))
+        }
+        #expect(try store.allVenues().contains { $0.venue.id == item.venue.id })
+
+        // Rezervasyon geçtikten sonra silinir; geçmiş kayıtları da silinir.
+        let later = TestClock.date(10).addingTimeInterval(3 * 86_400)
+        try await service.deleteVenue(item.venue.id, now: later)
+        #expect(try store.allVenues().contains { $0.venue.id == item.venue.id } == false)
+        #expect(try await service.ownedVenues(now: later).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<ReservationRecord>()).contains { $0.id == booked.id } == false)
+
+        // Yönetici örnek bir firmayı siler; bir sonraki açılışta geri eklenmez.
+        auth.signOut()
+        try await signInAsAdmin(auth)
+        try await service.deleteVenue("satir-arasi", now: TestClock.date(10))
+        store.seedIfNeeded(SampleVenues.all)
+        #expect(try store.allVenues().contains { $0.venue.id == "satir-arasi" } == false)
+        #expect(try store.allVenues().count == SampleVenues.all.count - 1)
+        await #expect(throws: ManagementError.venueNotFound) { try await service.deleteVenue("satir-arasi", now: TestClock.date(10)) }
+
+        // Aynı adla yeni firma eklenirse silinenin kimliği ve giriş kodu kullanılmaz.
+        let again = try await service.addVenue(draft())
+        #expect(again.venue.id == "kitap-evi-2")
+        #expect(again.venue.checkInCode != item.venue.checkInCode)
+    }
+
     // MARK: - Draft
 
     @Test("Firma formu kuralları, benzersiz kimlik ve giriş kodu")
