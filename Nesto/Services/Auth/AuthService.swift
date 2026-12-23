@@ -89,6 +89,22 @@ final class AuthService: AuthServiceProtocol {
         accountSubject = CurrentValueSubject(restored)
     }
 
+    // MARK: - Admin
+
+    /// Kodda tanımlı yönetici hesabını ve şifre özetini hazırlar. Oturum geri yüklenmeden önce,
+    /// uygulama açılırken çağrılır: eski sürümde yönetici olmuş bir hesap yönetici sekmesini görmesin.
+    static func prepareAdminAccount(
+        accounts: AccountRepositoryProtocol,
+        credentials: CredentialStoreProtocol,
+        account: UserAccount = AdminAccount.account(createdAt: Date()),
+        passwordHash: PasswordHash = AdminAccount.passwordHash
+    ) throws {
+        let admin = try accounts.ensureAdmin(account)
+        if try credentials.load(for: admin.id) != passwordHash {
+            try credentials.save(passwordHash, for: admin.id)
+        }
+    }
+
     // MARK: - Sign Up
 
     func signUp(_ form: SignUpForm) async throws -> UserAccount {
@@ -115,7 +131,7 @@ final class AuthService: AuthServiceProtocol {
             try? credentials.delete(for: account.id)
             throw AuthError.storageFailed
         }
-        // Kayıttan sonra yeniden okunur: rolü (ör. ilk hesabın yönetici olması) repository belirler.
+        // Kayıttan sonra yeniden okunur: kaydedilen hali esas alınır.
         let stored = (try? accounts.account(id: account.id)) ?? account
         begin(stored)
         return stored

@@ -24,8 +24,9 @@ protocol AccountRepositoryProtocol: AnyObject {
     /// Hesabı, rezervasyonlarını ve tercihlerini kalıcı olarak siler (KVKK: silme hakkı).
     func deleteAccount(_ accountId: String) throws
     func setRole(_ role: AccountRole, of accountId: String) throws
-    /// Hiç yönetici yoksa en eski hesabı yönetici yapar (rollerden önce açılmış hesaplar için).
-    func ensureAdminExists() throws
+    /// Kodda tanımlı yönetici hesabını oluşturur ya da rolünü düzeltir. Başka hiçbir hesap yönetici kalmaz.
+    @discardableResult
+    func ensureAdmin(_ admin: UserAccount) throws -> UserAccount
 }
 
 // MARK: - SwiftDataAccountRepository
@@ -65,14 +66,14 @@ final class SwiftDataAccountRepository: AccountRepositoryProtocol {
     // MARK: - Write
 
     /// Cihazda açılan ilk hesap, güncellemeden önce kaydedilmiş (sahibi olmayan) verileri devralır.
+    /// Yönetici hesabı sayılmaz: her açılışta hazırlandığı için hep "ilk" olurdu.
     func insert(_ account: UserAccount, appleUserId: String?) throws {
-        let isFirstAccount = try context.fetchCount(FetchDescriptor<AccountRecord>()) == 0
+        let adminEmail = AdminAccount.email
+        let isFirstAccount = try context.fetchCount(FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.email != adminEmail })) == 0
         let record = AccountRecord(account: account, appleUserId: appleUserId)
         context.insert(record)
 
         if isFirstAccount {
-            // Sunucu olmadığı için cihazdaki ilk hesap yönetici olur.
-            record.role = .admin
             try claimUnownedData(for: account.id)
         }
         if try profileRecord(of: account.id) == nil {
@@ -103,11 +104,25 @@ final class SwiftDataAccountRepository: AccountRepositoryProtocol {
         try context.save()
     }
 
-    func ensureAdminExists() throws {
-        let records = try context.fetch(FetchDescriptor<AccountRecord>(sortBy: [SortDescriptor(\.createdAt)]))
-        guard !records.contains(where: { $0.role == .admin }), let oldest = records.first else { return }
-        oldest.role = .admin
+    func ensureAdmin(_ admin: UserAccount) throws -> UserAccount {
+        let email = admin.email
+        let record: AccountRecord
+        if let existing = try self.record(where: #Predicate { $0.email == email }) {
+            record = existing
+        } else {
+            record = AccountRecord(account: admin, appleUserId: nil)
+            context.insert(record)
+            context.insert(ProfileRecord(accountId: admin.id, preferredFeatures: []))
+        }
+        record.role = .admin
+
+        // Önceki sürümde yönetici olmuş hesaplar geri alınır; mekân sahibiyse işletme sahibi olur.
+        let owners = Set(try context.fetch(FetchDescriptor<VenueRecord>()).compactMap(\.ownerAccountId))
+        for other in try context.fetch(FetchDescriptor<AccountRecord>()) where other.id != record.id && other.role == .admin {
+            other.role = owners.contains(other.id) ? .owner : .user
+        }
         try context.save()
+        return record.account
     }
 
     func deleteAccount(_ accountId: String) throws {
