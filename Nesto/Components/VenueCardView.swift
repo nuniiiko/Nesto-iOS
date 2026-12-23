@@ -84,6 +84,8 @@ struct VenueCardView: View {
             .overlay {
                 if let photo {
                     Image(photo.assetName).resizable().scaledToFill()
+                } else {
+                    VenuePhotoPlaceholder()
                 }
             }
             .clipShape(coverShape)

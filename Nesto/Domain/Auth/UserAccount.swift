@@ -36,6 +36,8 @@ nonisolated struct UserAccount: Identifiable, Hashable {
     /// Kullanıcının onayladığı aydınlatma metni sürümü ve tarihi (KVKK).
     let privacyNoticeVersion: String
     let privacyNoticeAcceptedAt: Date
+    /// Hesabın yetkisi. Yeni hesaplar kullanıcı olarak açılır.
+    var role: AccountRole = .user
 
     var fullName: String {
         [firstName, lastName].filter { !$0.isEmpty }.joined(separator: " ")

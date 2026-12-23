@@ -23,6 +23,9 @@ protocol AccountRepositoryProtocol: AnyObject {
     func activeReservationIds(of accountId: String) throws -> [String]
     /// Hesabı, rezervasyonlarını ve tercihlerini kalıcı olarak siler (KVKK: silme hakkı).
     func deleteAccount(_ accountId: String) throws
+    func setRole(_ role: AccountRole, of accountId: String) throws
+    /// Hiç yönetici yoksa en eski hesabı yönetici yapar (rollerden önce açılmış hesaplar için).
+    func ensureAdminExists() throws
 }
 
 // MARK: - SwiftDataAccountRepository
@@ -64,9 +67,12 @@ final class SwiftDataAccountRepository: AccountRepositoryProtocol {
     /// Cihazda açılan ilk hesap, güncellemeden önce kaydedilmiş (sahibi olmayan) verileri devralır.
     func insert(_ account: UserAccount, appleUserId: String?) throws {
         let isFirstAccount = try context.fetchCount(FetchDescriptor<AccountRecord>()) == 0
-        context.insert(AccountRecord(account: account, appleUserId: appleUserId))
+        let record = AccountRecord(account: account, appleUserId: appleUserId)
+        context.insert(record)
 
         if isFirstAccount {
+            // Sunucu olmadığı için cihazdaki ilk hesap yönetici olur.
+            record.role = .admin
             try claimUnownedData(for: account.id)
         }
         if try profileRecord(of: account.id) == nil {
@@ -90,6 +96,18 @@ final class SwiftDataAccountRepository: AccountRepositoryProtocol {
 
     func activeReservationIds(of accountId: String) throws -> [String] {
         try reservations(of: accountId).filter(\.status.blocksTable).map(\.id)
+    }
+
+    func setRole(_ role: AccountRole, of accountId: String) throws {
+        try requireRecord(accountId).role = role
+        try context.save()
+    }
+
+    func ensureAdminExists() throws {
+        let records = try context.fetch(FetchDescriptor<AccountRecord>(sortBy: [SortDescriptor(\.createdAt)]))
+        guard !records.contains(where: { $0.role == .admin }), let oldest = records.first else { return }
+        oldest.role = .admin
+        try context.save()
     }
 
     func deleteAccount(_ accountId: String) throws {

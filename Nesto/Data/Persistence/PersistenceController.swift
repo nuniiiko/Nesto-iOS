@@ -14,7 +14,7 @@ enum PersistenceController {
     /// Disk üzerindeki depo açılamazsa (ör. bozuk dosya) uygulama çökmek yerine
     /// geçici bellek deposuyla açılır; veri o oturumla sınırlı kalır.
     static func makeContainer(inMemory: Bool) -> ModelContainer {
-        let schema = Schema([AccountRecord.self, ReservationRecord.self, ProfileRecord.self])
+        let schema = Schema([AccountRecord.self, ReservationRecord.self, ProfileRecord.self, VenueRecord.self])
         do {
             let configuration = inMemory
                 ? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
