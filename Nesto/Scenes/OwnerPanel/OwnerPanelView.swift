@@ -47,6 +47,15 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
             }
         }
         .background(NestoColor.background)
+        .alert(
+            "İşlem yapılamadı",
+            isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
+            ),
+            actions: { Button("Tamam", role: .cancel) { } },
+            message: { Text(viewModel.errorMessage ?? "") }
+        )
     }
 
     // MARK: - Sections
@@ -54,10 +63,19 @@ struct OwnerPanelView<ViewModel: OwnerPanelViewModelInterface>: View {
     private func section(_ owned: OwnedVenue) -> some View {
         let venue = owned.item.venue
         return VStack(alignment: .leading, spacing: Spacing.snug) {
-            SectionHeader(
-                title: venue.name,
-                subtitle: "Bugün \(owned.today.count) rezervasyon · şu an \(owned.seatedCount) kişi masasında"
-            )
+            HStack(alignment: .top) {
+                SectionHeader(
+                    title: venue.name,
+                    subtitle: "Bugün \(owned.today.count) rezervasyon · şu an \(owned.seatedCount) masa dolu"
+                )
+                Spacer()
+                VenueActionsMenu(
+                    venueName: venue.name,
+                    deletionMessage: "Firma listelerden kalkar ve yeni rezervasyon alamaz. Başka firman yoksa hesabın kullanıcı hesabına döner.",
+                    onEdit: { viewModel.didTapEdit(owned) },
+                    onDelete: { viewModel.didConfirmDelete(owned) }
+                )
+            }
             Label("Giriş kodu: \(venue.checkInCode)", systemImage: "qrcode")
                 .nestoFont(.small)
                 .foregroundStyle(NestoColor.textSecondary)

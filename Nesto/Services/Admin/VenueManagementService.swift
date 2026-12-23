@@ -14,6 +14,12 @@ enum ManagementError: Error, Equatable {
     case invalidDraft(String)
     case ownerNotFound
     case venueNotFound
+    /// Yaklaşan ya da süren rezervasyonu olan firma silinemez; kullanıcının masası ortada kalırdı.
+    case venueInUse(count: Int)
+    /// Yeni saatler, daha önce alınmış bir rezervasyonu dışarıda bırakıyor.
+    case hoursExcludeReservations(count: Int)
+    /// Sahip olunca masa ekranları kapanır; hesap önce kendi rezervasyonlarını bitirmeli.
+    case ownerHasReservations
 }
 
 extension ManagementError: LocalizedError {
@@ -24,6 +30,12 @@ extension ManagementError: LocalizedError {
         case .invalidDraft(let message): return message
         case .ownerNotFound: return "Bu e-postayla kayıtlı bir hesap yok. Sahip önce uygulamada hesap açmalı."
         case .venueNotFound: return "Mekân bulunamadı."
+        case .venueInUse(let count):
+            return "Bu firmada yaklaşan ya da süren \(count) rezervasyon var. Bunlar bitmeden firma silinemez."
+        case .hoursExcludeReservations(let count):
+            return "Yeni saatlerin dışında kalan \(count) rezervasyon var. Saatleri bunları kapsayacak şekilde seç."
+        case .ownerHasReservations:
+            return "Bu hesabın yaklaşan ya da süren bir masa rezervasyonu var. Rezervasyon bitince ya da iptal edilince sahip yapılabilir."
         }
     }
 }
@@ -60,6 +72,10 @@ protocol VenueManagementServiceProtocol: AnyObject {
     func currentRole() -> AccountRole?
     func managedVenues() async throws -> [ManagedVenue]
     func addVenue(_ draft: VenueDraft) async throws -> VenueWithTables
+    /// Yönetici her firmayı, işletme sahibi yalnızca kendi firmasını düzenler.
+    func updateVenue(_ venueId: String, with draft: VenueDraft) async throws
+    /// Yönetici her firmayı, işletme sahibi yalnızca kendi firmasını siler.
+    func deleteVenue(_ venueId: String) async throws
     func assignOwner(email: String, to venueId: String) async throws
     func ownedVenues(now: Date) async throws -> [OwnedVenue]
 }
@@ -74,6 +90,7 @@ final class VenueManagementService: VenueManagementServiceProtocol {
     private let venues: VenueStoreProtocol
     private let reservations: ReservationRepositoryProtocol
     private let session: SessionStore
+    private let now: () -> Date
 
     var changes: AnyPublisher<Void, Never> {
         venues.changes.merge(with: reservations.changes).eraseToAnyPublisher()
@@ -85,12 +102,14 @@ final class VenueManagementService: VenueManagementServiceProtocol {
         accounts: AccountRepositoryProtocol,
         venues: VenueStoreProtocol,
         reservations: ReservationRepositoryProtocol,
-        session: SessionStore
+        session: SessionStore,
+        now: @escaping () -> Date = Date.init
     ) {
         self.accounts = accounts
         self.venues = venues
         self.reservations = reservations
         self.session = session
+        self.now = now
     }
 
     // MARK: - VenueManagementServiceProtocol
@@ -113,7 +132,9 @@ final class VenueManagementService: VenueManagementServiceProtocol {
             throw ManagementError.invalidDraft(message)
         }
         let owner = try ownerAccount(for: draft.ownerEmail)
-        let existing = try venues.allVenues()
+        try owner.map(requireAssignable)
+        // Silinmiş mekânların kimliği ve giriş kodu da kullanılmış sayılır.
+        let existing = try venues.allVenues() + venues.removedVenues()
         let item = VenueFactory.make(
             from: draft,
             existingIds: Set(existing.map(\.venue.id)),
@@ -126,11 +147,40 @@ final class VenueManagementService: VenueManagementServiceProtocol {
         return item
     }
 
+    func updateVenue(_ venueId: String, with draft: VenueDraft) async throws {
+        let item = try requireManageable(venueId)
+        if let message = draft.validationError {
+            throw ManagementError.invalidDraft(message)
+        }
+        let edited = VenueFactory.apply(draft, to: item)
+        if edited.venue.hours != item.venue.hours {
+            let excluded = try await activeReservations(at: venueId).filter { details in
+                let local = details.localRange
+                guard let open = Availability.hours(edited.venue.hours, on: local.dateKey) else { return true }
+                return local.range.start < open.start || local.range.end > open.end
+            }
+            guard excluded.isEmpty else { throw ManagementError.hoursExcludeReservations(count: excluded.count) }
+        }
+        try venues.update(edited)
+    }
+
+    func deleteVenue(_ venueId: String) async throws {
+        _ = try requireManageable(venueId)
+        let active = try await activeReservations(at: venueId)
+        guard active.isEmpty else { throw ManagementError.venueInUse(count: active.count) }
+        let ownerId = try venues.ownerId(of: venueId)
+        try venues.remove(venueId)
+        try demoteIfNoVenueLeft(ownerId)
+    }
+
     func assignOwner(email: String, to venueId: String) async throws {
         _ = try requireRole([.admin])
         guard let owner = try ownerAccount(for: email) else { throw ManagementError.ownerNotFound }
+        try requireAssignable(owner)
+        let previousOwnerId = try venues.ownerId(of: venueId)
         try venues.setOwner(owner.id, of: venueId)
         try promoteToOwner(owner)
+        try demoteIfNoVenueLeft(previousOwnerId)
     }
 
     func ownedVenues(now: Date) async throws -> [OwnedVenue] {
@@ -163,6 +213,29 @@ final class VenueManagementService: VenueManagementServiceProtocol {
         return account
     }
 
+    /// Mekânı bulur ve hesabın onu yönetebildiğini doğrular: yönetici hepsini, sahip yalnızca kendisininkini.
+    private func requireManageable(_ venueId: String) throws -> VenueWithTables {
+        let account = try requireRole([.admin, .owner])
+        guard let item = try venues.allVenues().first(where: { $0.venue.id == venueId }) else {
+            throw ManagementError.venueNotFound
+        }
+        guard try account.role == .admin || venues.ownerId(of: venueId) == account.id else {
+            throw ManagementError.notAuthorized
+        }
+        return item
+    }
+
+    private func activeReservations(at venueId: String) async throws -> [ReservationDetails] {
+        try await reservations.reservations(atVenue: venueId, now: now()).filter(\.status.blocksTable)
+    }
+
+    /// Kullanıcı hesabı sahip olunca kendi rezervasyonlarını göremez; açık rezervasyonu varken atanmaz.
+    private func requireAssignable(_ account: UserAccount) throws {
+        if account.role == .user, try accounts.hasActiveReservations(account.id, now: now()) {
+            throw ManagementError.ownerHasReservations
+        }
+    }
+
     /// Boş e-posta sahip atanmadığı anlamına gelir.
     private func ownerAccount(for email: String) throws -> UserAccount? {
         let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -176,5 +249,12 @@ final class VenueManagementService: VenueManagementServiceProtocol {
         if account.role == .user {
             try accounts.setRole(.owner, of: account.id)
         }
+    }
+
+    /// Son mekânı da elinden çıkan işletme sahibi yeniden kullanıcı olur; masa ayırtabilir.
+    private func demoteIfNoVenueLeft(_ accountId: String?) throws {
+        guard let accountId, let account = try accounts.account(id: accountId), account.role == .owner,
+              try venues.venues(ownedBy: accountId).isEmpty else { return }
+        try accounts.setRole(.user, of: accountId)
     }
 }

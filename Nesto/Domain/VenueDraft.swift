@@ -7,7 +7,7 @@ import Foundation
 
 // MARK: - VenueDraft
 
-/// Yönetici panelinde doldurulan "firma ekle" formu.
+/// Firma ekleme ve düzenleme formu.
 ///
 /// Kurallar ekrandan bağımsızdır ve test edilir. Mekâna ait görsel ve 3D plan olmadığı için
 /// kat planı masalardan çizilir.
@@ -24,6 +24,8 @@ struct VenueDraft: Hashable {
     var features: Set<TableFeature> = [.outlet]
     /// İsteğe bağlı: mekânın sahibi olacak hesabın e-postası.
     var ownerEmail = ""
+    /// Düzenlemede: mekânın şu anki (günlere göre değişebilen) saatleri korunur.
+    var keepsCurrentHours = false
 
     static let tableRange = 1...12
 
@@ -49,6 +51,28 @@ struct VenueDraft: Hashable {
     }
 }
 
+// MARK: - Editing
+
+extension VenueDraft {
+
+    /// Var olan mekânın düzenleme formu. Masalar, sahip ve giriş kodu bu formda yer almaz.
+    init(editing item: VenueWithTables) {
+        self.init()
+        let venue = item.venue
+        name = venue.name
+        district = venue.district
+        address = venue.address == venue.district ? "" : venue.address
+        type = venue.type
+        keepsCurrentHours = true
+        tableCount = min(max(item.tables.count, Self.tableRange.lowerBound), Self.tableRange.upperBound)
+        // Yeni saat girilmek istenirse form ilk açık günün saatlerinden başlar.
+        if let open = venue.hours.compactMap({ $0 }).first {
+            openHour = min(max(open.start / 60, 0), 23)
+            closeHour = min(max(open.end / 60, openHour + 1), 24)
+        }
+    }
+}
+
 // MARK: - VenueFactory
 
 /// Formdan mekân ve masalarını üretir.
@@ -70,7 +94,6 @@ enum VenueFactory {
         let codeBase = "NESTO-" + (slug.split(separator: "-").first.map(String.init) ?? "MEKAN").prefix(8).uppercased()
         let code = unique(codeBase, in: Set(existingCodes.map { $0.uppercased() })) { "\(codeBase)\($0)" }
 
-        let open = MinuteRange(start: draft.openHour * 60, end: draft.closeHour * 60)
         let venue = Venue(
             id: id,
             name: name,
@@ -80,7 +103,7 @@ enum VenueFactory {
             summary: "Yönetici panelinden eklendi. Bu mekân için henüz görsel ve 3D plan yok; kat planı masalardan çizilir.",
             photos: [],
             plan: VenuePlan(assetName: "", lampAssetPrefix: ""),
-            hours: Array(repeating: open, count: 7),
+            hours: everyDay(draft),
             utcOffsetMinutes: turkeyUTCOffset,
             coordinate: .istanbul,
             checkInCode: code
@@ -88,7 +111,33 @@ enum VenueFactory {
         return VenueWithTables(venue: venue, tables: tables(for: id, count: draft.tableCount, features: draft.features))
     }
 
+    /// Düzenleme formunu mekâna uygular. Masalar, görseller, konum ve giriş kodu aynı kalır.
+    static func apply(_ draft: VenueDraft, to item: VenueWithTables) -> VenueWithTables {
+        let venue = item.venue
+        let district = CredentialValidator.cleanedName(draft.district)
+        let address = CredentialValidator.cleanedName(draft.address)
+        let edited = Venue(
+            id: venue.id,
+            name: CredentialValidator.cleanedName(draft.name),
+            type: draft.type,
+            district: district,
+            address: address.isEmpty ? district : address,
+            summary: venue.summary,
+            photos: venue.photos,
+            plan: venue.plan,
+            hours: draft.keepsCurrentHours ? venue.hours : everyDay(draft),
+            utcOffsetMinutes: venue.utcOffsetMinutes,
+            coordinate: venue.coordinate,
+            checkInCode: venue.checkInCode
+        )
+        return VenueWithTables(venue: edited, tables: item.tables)
+    }
+
     // MARK: - Helpers
+
+    private static func everyDay(_ draft: VenueDraft) -> WeeklyHours {
+        Array(repeating: MinuteRange(start: draft.openHour * 60, end: draft.closeHour * 60), count: 7)
+    }
 
     /// "Kitap Evi Kadıköy" -> "kitap-evi-kadikoy"
     static func slug(for name: String) -> String {

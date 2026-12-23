@@ -12,6 +12,8 @@ import Foundation
 protocol LoginViewModelInterface: BaseViewModelProtocol {
     var email: String { get set }
     var password: String { get set }
+    /// Kullanıcı, işletme ya da yönetici girişi.
+    var portal: LoginPortal { get set }
     var isSubmitting: Bool { get }
     var errorMessage: String? { get }
     /// İki alan da doluysa giriş yapılabilir; masanın lambası da bu anda yanar.
@@ -32,6 +34,7 @@ final class LoginViewModel: AuthFormViewModel<LoginRouter>, LoginViewModelInterf
     /// Kullanıcı yazmaya başlayınca önceki hata kaybolur.
     @Published var email = "" { didSet { errorMessage = nil } }
     @Published var password = "" { didSet { errorMessage = nil } }
+    @Published var portal: LoginPortal = .user { didSet { errorMessage = nil } }
 
     // MARK: - Computed Properties
 
@@ -45,7 +48,8 @@ final class LoginViewModel: AuthFormViewModel<LoginRouter>, LoginViewModelInterf
         guard canSubmit else { return }
         let email = email
         let password = password
-        submit { try await $0.signIn(email: email, password: password) }
+        let portal = portal
+        submit { try await $0.signIn(email: email, password: password, portal: portal) }
     }
 
     func didTapSignUp() {
