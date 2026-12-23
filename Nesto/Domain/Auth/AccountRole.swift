@@ -11,7 +11,7 @@ import Foundation
 /// - `owner`: işletme sahibi; kendisine atanan mekânların rezervasyonlarını görür.
 /// - `admin`: yönetici; mekân (firma) ekler ve mekânlara sahip atar.
 ///
-/// Sunucu olmadığı için cihazda açılan ilk hesap yönetici olur. Supabase'e geçildiğinde
+/// Tek yönetici kodda tanımlı hesaptır (`AdminAccount`); kayıt olan herkes kullanıcıdır. Supabase'e geçildiğinde
 /// rol, veritabanındaki kullanıcı tablosundan gelir; ekranlar değişmez.
 nonisolated enum AccountRole: String, CaseIterable {
     case user
