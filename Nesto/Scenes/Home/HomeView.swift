@@ -41,7 +41,7 @@ struct HomeView<ViewModel: HomeViewModelInterface>: View {
                         venuesSection
                         needsSection
                         SampleDataNotice(
-                            text: "Mekânlar, masalar ve doluluklar örnek veridir; gerçek yerleri göstermez.",
+                            text: "Mekânlar örnektir, gerçek yerleri göstermez; doluluklar uygulamadaki rezervasyonlardır.",
                             isVisible: viewModel.usesSampleData
                         )
                     }

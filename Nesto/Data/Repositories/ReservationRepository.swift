@@ -27,18 +27,16 @@ protocol ReservationRepositoryProtocol: AnyObject {
     /// Bir mekândaki bütün hesapların rezervasyonları (işletme paneli için). Kimin ayırdığı yer almaz.
     func reservations(atVenue venueId: String, now: Date) async throws -> [ReservationDetails]
     func delete(_ reservationId: String) async throws
-    func attachRemoteId(_ remoteId: Int, to reservationId: String) async throws
 }
 
 // MARK: - SwiftDataReservationRepository
 
-/// Rezervasyonları cihazda SwiftData ile saklar.
+/// Rezervasyonları cihazda SwiftData ile saklar (testler ve önizlemeler; uygulama ortak veritabanını kullanır).
 ///
 /// Her kayıt bir hesaba aittir: listeler yalnızca oturum açmış hesabın kayıtlarını gösterir.
 /// Aynı cihazdaki başka bir hesabın rezervasyonu ise o masayı dolu gösterir.
 ///
-/// Çakışma kontrolü burada yapılır. Supabase bağlandığında bu kontrolün asıl sahibi
-/// veritabanı kısıtı olacak; uygulamadaki kontrol yalnızca erken uyarı olarak kalacak.
+/// Çakışma kontrolü burada yapılır; ortak veritabanında aynı kuralı veritabanı kısıtı uygular.
 final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     // MARK: - Properties
@@ -188,12 +186,6 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         }
         context.delete(record)
         try saveAndNotify()
-    }
-
-    func attachRemoteId(_ remoteId: Int, to reservationId: String) async throws {
-        let record = try requireRecord(reservationId)
-        record.remoteId = remoteId
-        try context.save()
     }
 
     // MARK: - Validation

@@ -9,13 +9,12 @@ import SwiftData
 
 /// Uygulamanın bütün bağımlılıklarını bir arada tutan kap (composition root).
 ///
-/// Ekranlar bu nesneyi router üzerinden alır. Supabase'e geçerken yalnızca
-/// `live()` içindeki repository sınıfları değişir; ekranlara dokunulmaz.
+/// Ekranlar bu nesneyi router üzerinden alır ve verinin nereden geldiğini bilmez:
+/// `live()` ortak veritabanına, `local()` cihazdaki SwiftData deposuna bağlanır.
 final class AppDependencies {
 
     // MARK: - Properties
 
-    let modelContainer: ModelContainer
     let client: ClientProtocol
     let authService: AuthServiceProtocol
     let venueRepository: VenueRepositoryProtocol
@@ -30,10 +29,12 @@ final class AppDependencies {
     /// Arayüz, örnek veriyi gerçek gibi göstermemek için bu bayrağa bakar.
     let usesSampleData: Bool
 
+    /// Bağımlılıklarla aynı süre yaşaması gereken nesneler.
+    private var retained: [AnyObject] = []
+
     // MARK: - Init
 
     init(
-        modelContainer: ModelContainer,
         client: ClientProtocol,
         authService: AuthServiceProtocol,
         venueRepository: VenueRepositoryProtocol,
@@ -44,7 +45,6 @@ final class AppDependencies {
         management: VenueManagementServiceProtocol,
         usesSampleData: Bool
     ) {
-        self.modelContainer = modelContainer
         self.client = client
         self.authService = authService
         self.venueRepository = venueRepository
@@ -59,8 +59,43 @@ final class AppDependencies {
 
     // MARK: - Factory
 
-    /// Gerçek uygulamanın bağımlılıkları. `inMemory` önizlemeler ve testler içindir.
-    static func live(inMemory: Bool = false) -> AppDependencies {
+    /// Gerçek uygulamanın bağımlılıkları: bütün telefonların paylaştığı Supabase veritabanı.
+    static func live() -> AppDependencies {
+        let client = Client()
+        let gateway = SupabaseGateway(client: client, vault: KeychainSessionVault())
+        let reminderScheduler = NotificationReminderScheduler()
+        let venues = RemoteVenueRepository(gateway: gateway)
+        let reservations = RemoteReservationRepository(gateway: gateway, venues: venues)
+        let authService = RemoteAuthService(
+            gateway: gateway,
+            sessionStore: SessionStore(),
+            reminderScheduler: reminderScheduler,
+            activeReservationIds: { reservations.activeReservationIds }
+        )
+        // Başka bir telefondaki değişiklikte açık ekranlar ve (rol değiştiyse) sekmeler tazelenir.
+        let monitor = RemoteChangeMonitor(gateway: gateway) {
+            gateway.notifyChange()
+            authService.refreshAccount()
+        }
+        monitor.start()
+
+        let dependencies = AppDependencies(
+            client: client,
+            authService: authService,
+            venueRepository: venues,
+            reservationRepository: reservations,
+            profileRepository: RemoteProfileRepository(gateway: gateway),
+            weatherService: WeatherService(client: client),
+            reminderScheduler: reminderScheduler,
+            management: RemoteVenueManagementService(gateway: gateway, venues: venues),
+            usesSampleData: true
+        )
+        dependencies.retained = [monitor]
+        return dependencies
+    }
+
+    /// Sunucusuz çalışan sürüm: her şey cihazda SwiftData'dadır. Önizlemeler ve denemeler içindir.
+    static func local(inMemory: Bool = true) -> AppDependencies {
         let container = PersistenceController.makeContainer(inMemory: inMemory)
         let context = container.mainContext
         let venues = SampleVenues.all
@@ -92,8 +127,7 @@ final class AppDependencies {
             removedVenueProvider: { (try? venueStore.removedVenues()) ?? [] },
             simulator: OccupancySimulator()
         )
-        return AppDependencies(
-            modelContainer: container,
+        let dependencies = AppDependencies(
             client: client,
             authService: authService,
             venueRepository: venueStore,
@@ -109,5 +143,7 @@ final class AppDependencies {
             ),
             usesSampleData: true
         )
+        dependencies.retained = [container]
+        return dependencies
     }
 }
