@@ -5,7 +5,6 @@
 
 import Combine
 import Foundation
-import NestoNetwork
 
 // MARK: - ReserveViewModelInterface
 
@@ -177,26 +176,9 @@ final class ReserveViewModel: BaseViewModel<ReserveRouter>, ReserveViewModelInte
 
         isSubmitting = false
         phase = .confirmed(details, remindersScheduled: scheduled)
-        if !context.isReschedule {
-            sync(details)
-        }
-    }
-
-    /// Yeni rezervasyonu sunucuya (POST) bildirir ve dönen kimliği yerel kayda ekler.
-    private func sync(_ details: ReservationDetails) {
-        let client = dependencies.client
-        let repository = dependencies.reservationRepository
-        let request = ReservationSyncRequest(payload: ReservationSyncBody(details: details))
-
-        syncStatus = .syncing
-        Task { [weak self] in
-            do {
-                let response: ReservationSyncResponse = try await client.send(request: request)
-                try await repository.attachRemoteId(response.id, to: details.id)
-                self?.syncStatus = .synced(remoteId: response.id)
-            } catch {
-                self?.syncStatus = .failed
-            }
+        // Kayıt numarasını ortak veritabanı verir.
+        if !context.isReschedule, let number = details.reservation.remoteId {
+            syncStatus = .synced(remoteId: number)
         }
     }
 

@@ -105,6 +105,18 @@ struct ClientTests {
         }
     }
 
+    @Test("Sunucunun bildirdiği neden hatada taşınır (veritabanı ve kimlik biçimi)")
+    func mapsRejection() async {
+        StubURLProtocol.response = (400, Data(#"{"code":"P0001","details":"2","hint":null,"message":"venue_in_use"}"#.utf8))
+        await #expect(throws: NetworkError.rejected(ServerRejection(statusCode: 400, reason: "venue_in_use", detail: "2"))) {
+            let _: EchoBody = try await client.send(request: PlainRequest())
+        }
+        StubURLProtocol.response = (400, Data(#"{"code":400,"error_code":"invalid_credentials","msg":"Invalid"}"#.utf8))
+        await #expect(throws: NetworkError.rejected(ServerRejection(statusCode: 400, reason: "invalid_credentials"))) {
+            let _: EchoBody = try await client.send(request: PlainRequest())
+        }
+    }
+
     @Test("Uyumsuz JSON decodingError olur")
     func mapsDecodingError() async {
         StubURLProtocol.response = (200, Data(#"{"unexpected":1}"#.utf8))

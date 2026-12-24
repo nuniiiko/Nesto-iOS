@@ -15,8 +15,8 @@ public enum Domain: Sendable {
     /// Open-Meteo hava durumu API'si. Anahtar gerektirmez.
     case openMeteo
 
-    /// DummyJSON test API'si. Supabase bağlanana kadar sahte backend görevi görür.
-    case dummyJson
+    /// Nesto'nun ortak veritabanı (Supabase): hesaplar, mekânlar ve rezervasyonlar.
+    case supabase
 
     // MARK: - Properties
 
@@ -25,8 +25,8 @@ public enum Domain: Sendable {
         switch self {
         case .openMeteo:
             return "api.open-meteo.com"
-        case .dummyJson:
-            return "dummyjson.com"
+        case .supabase:
+            return "umjznlwtdbqqzcmjujac.supabase.co"
         }
     }
 }

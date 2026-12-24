@@ -23,7 +23,7 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 | Keşfet | `Scenes/Discover` | Arama, tür ve masa özelliği filtresi, mekân listesi |
 | Mekân detayı | `Scenes/VenueDetail` | Galeri, hava, kat planı, özellikler, çalışma saatleri, giriş QR kodu |
 | Masa seçimi | `Scenes/Tables` | Lambalı kat planı, tercih sıralı masa listesi |
-| Saat seçimi / rezervasyon | `Scenes/Reserve` | 14 günlük takvim, gün şeridi, başlangıç/bitiş seçimi, **POST** ile senkron |
+| Saat seçimi / rezervasyon | `Scenes/Reserve` | 14 günlük takvim, gün şeridi, başlangıç/bitiş seçimi, **POST** ile ortak veritabanına kayıt |
 | Rezervasyonlarım | `Scenes/Reservations` | Yaklaşan/geçmiş, saat değiştir, iptal, kaydırarak sil |
 | Profil | `Scenes/Profile` | Ad-soyad düzenleme, masa tercihleri, çalışma özeti, bildirim izni, çıkış, hesabı silme |
 | QR ile giriş | `Scenes/CheckIn` | Kamera ile QR okuma, kamerasız cihazda kodu elle yazma |
@@ -40,10 +40,10 @@ giriş yapılır. Giriş yapılmayan masa 30 dakika sonra başkalarına açılı
 | Gereksinim | Karşılığı |
 |---|---|
 | En az 3 işlevsel ekran | 12 ekran (yukarıdaki tablo) |
-| Kalıcı veri | **SwiftData** (`Data/Persistence`): hesaplar, rezervasyonlar ve tercihler; **Anahtar Zinciri**: şifre özetleri. Uygulama kapansa da kalır, oturum hatırlanır |
+| Kalıcı veri | **Supabase (PostgreSQL)**: hesaplar, roller, mekânlar, rezervasyonlar ve tercihler bütün telefonlarda ortaktır; **Anahtar Zinciri**: oturum anahtarı. Uygulama kapansa da oturum hatırlanır |
 | Ekleme / silme / güncelleme / listeleme | Rezervasyon ekle (`create`), saat değiştir (`reschedule`), iptal (`cancel`), oturumu erken bitir (`endSession`), sil (`delete`), listele (`reservations`); hesap oluştur (`signUp`), ad-soyad ve tercihleri güncelle, hesabı sil (`deleteAccount`) |
 | Cihaz özelliği | **Kamera** (AVFoundation QR okuyucu) ve **bildirimler** (UserNotifications: başlamadan 30 dk önce ve girişi unutursan 10 dk sonra) |
-| API kullanımı | **GET**: Open-Meteo anlık hava durumu. **POST**: rezervasyonun sunucuya bildirilmesi (DummyJSON) |
+| API kullanımı | **GET**: Open-Meteo hava durumu, Supabase'den mekânlar. **POST**: giriş, kayıt, rezervasyon ve yönetim işlemleri (Supabase) |
 | En az 3 özgün özellik | Bölüm 7 |
 
 ## 4. Mimari: MVVM-R
@@ -88,15 +88,13 @@ Nesto/
 ├── DesignSystem/     Renk, tipografi, boşluk token'ları; Liquid Glass modifier'ları; ortak bileşenler
 ├── Components/       Uygulamaya özgü bileşenler (kat planı, bilet, gün şeridi, mekân kartı…)
 ├── Domain/           Saf iş kuralları: müsaitlik, rezervasyon yaşam döngüsü, QR doğrulama, hava önerisi
-├── Data/             SwiftData kayıtları, repository'ler, örnek veri ve doluluk simülasyonu
+├── Data/             Remote/ (Supabase kapısı, repository'ler), SwiftData karşılıkları (test ve önizleme), örnek veri
 ├── Services/         Kimlik (AuthService, şifre özeti, Anahtar Zinciri, Apple), hava durumu (GET), bildirimler, QR üretici
 └── Scenes/<Özellik>/ Router, ViewModel(+Interface), View, ViewController
-    └── Reserve/
-        ├── Network/  ReservationSyncEndpoint, ReservationSyncRequest (POST)
-        └── Model/    İstek gövdesi / yanıt ve ekran modelleri
 NestoNetwork/         Ayrı Swift paketi: Domain, EndpointProtocol, Request, HTTPMethod,
                       ClientProtocol, Client, NetworkError (+ birim testleri)
 NestoTests/           Swift Testing birim testleri
+supabase/             Veritabanı kurulumu: tablolar, yetki ve iş kuralları (SQL), kayıt fonksiyonu, örnek mekânlar
 ```
 
 Paketin adı `NestoNetwork`'tür, çünkü `Network` adı Apple'ın `Network.framework`'ü ile çakışır.
@@ -110,26 +108,27 @@ ve `NestoButton` içinde `#available(iOS 26.0, *)` ile yapılır. Ekranlar bu ay
 
 ## 5. Hesap, güvenlik ve KVKK
 
-Hesaplar şimdilik **cihazda** tutulur (Android sürümünde de giriş sistemi yoktu). Kimlik işlemleri
-`AuthServiceProtocol` arkasındadır; gerçek bir sunucuya (ör. Supabase) geçerken yalnızca bu
-protokolü uygulayan sınıf değişir, ekranlar değişmez.
+Hesaplar **ortak veritabanındadır** (Supabase); aynı hesapla her telefondan girilir. Ekranlar yalnızca
+`AuthServiceProtocol`, `ReservationRepositoryProtocol` gibi sözleşmeleri bilir. `AppDependencies.live()`
+bunlara Supabase sınıflarını, `local()` ise testler ve önizlemeler için SwiftData sınıflarını verir.
 
-- **Şifre saklanmaz.** Yalnızca rastgele tuzlu **PBKDF2-HMAC-SHA256** özeti (600.000 tur) tutulur ve
-  özet SwiftData'da değil **iOS Anahtar Zinciri**'ndedir (`WhenUnlockedThisDeviceOnly`).
+- **Şifre uygulamada saklanmaz.** Şifreli bağlantıyla kimlik servisine gider, sunucuda yalnızca özeti
+  tutulur. Oturum anahtarı **iOS Anahtar Zinciri**'ndedir ve süresi dolunca kendiliğinden yenilenir.
+- **Yetki veritabanındadır.** Uygulama tablolara yazamaz; her değişiklik kuralları denetleyen bir SQL
+  fonksiyonundan geçer. Depodaki istemci anahtarı (`sb_publishable_…`) gizli değildir, tek başına veri okutmaz.
 - **Şifre kuralları**: en az 8 karakter, büyük harf, küçük harf, rakam, özel karakter, boşluk yok.
   Kurallar yazarken tek tek işaretlenir (`Domain/Auth/PasswordPolicy.swift`).
 - **Hatalı giriş**: Mesaj e-postanın mı şifrenin mi yanlış olduğunu söylemez. 5 hatalı denemeden
   sonra o e-posta 30 saniye kilitlenir.
-- **Hesaplar birbirinden ayrıdır**: Her rezervasyon bir hesaba aittir. Aynı telefondaki başka bir
-  hesabın rezervasyonu listede görünmez ama o masayı dolu gösterir. Cihazda açılan ilk hesap,
-  güncellemeden önce kaydedilmiş verileri devralır.
-- **Apple ile giriş**: Apple adı ve e-postayı yalnızca ilk girişte verir; sonraki girişlerde aynı
-  hesap Apple kimliğinden bulunur. Apple'ın doğruladığı e-posta mevcut bir hesaba aitse hesap
-  Apple'a bağlanır. Kullanıcı Ayarlar'dan izni geri alırsa uygulama öne gelince oturum kapanır.
+- **Hesaplar birbirinden ayrıdır**: Her rezervasyon bir hesaba aittir. Başkasının
+  rezervasyonu listede görünmez ama o masayı dolu gösterir; kimin ayırdığı sunucudan hiç gelmez.
+- **Apple ile giriş** ortak veritabanıyla henüz bağlı değildir: sunucuda ücretli Apple Developer hesabıyla
+  tanımlanması gerekir. Düğme şimdilik e-postayla devam etmeye yönlendirir.
+- **E-posta doğrulanmaz**: Ders projesinde kayıt beklemesin diye doğrulama postası gönderilmez.
 - **KVKK**: Kayıtta aydınlatma metni kutusu önceden işaretli gelmez; metin okunup "Okudum, anladım"
   denince işaretlenir. Onaylanan metnin sürümü ve tarihi hesapta saklanır ve profilde görünür.
   Profilden **hesap silinebilir** (KVKK m.11 ve App Store kuralı 5.1.1(v)): hesap, rezervasyonlar,
-  tercihler, şifre özeti ve bekleyen hatırlatıcılar silinir. Aydınlatma metni bir ders projesi için
+  tercihler ve şifre özeti veritabanından, bekleyen hatırlatıcılar telefondan silinir. Aydınlatma metni bir ders projesi için
   hazırlanmış taslaktır; gerçek bir hizmette hukukçu onayından geçmelidir.
 
 ### Roller ve yönetici hesabı
@@ -144,23 +143,16 @@ kendi rolünün girişinden girer. Kayıt ve Apple ile giriş Kullanıcı bölü
 | İşletme sahibi | İşletmem, Profil |
 | Yönetici | Yönetim, Profil |
 
-| | |
-|---|---|
-| Yönetici e-postası | `yonetici@nesto.app` |
-| Yönetici şifresi | `NestoPanel!5602` |
-
-- Yönetici hesabı kodda tanımlıdır (`Domain/Auth/AdminAccount.swift`) ve her açılışta hazırlanır.
-  Kodda şifrenin kendisi değil, yalnızca PBKDF2 özeti vardır. Şifre yalnızca bu README'de, ekip için yazılıdır.
-- Kayıt olan herkes **kullanıcı**dır; yeni yönetici açılamaz. Önceki sürümde yönetici olmuş hesaplar
-  açılışta kullanıcıya, bir mekânın sahibiyse işletme sahibine döner.
+- **Yönetici**: `yonetici@nesto.app` adresiyle kayıt olan **ilk** hesap yönetici olur (tek kullanımlık davet,
+  `private.admin_invites`). Şifreyi kayıt olan kişi belirler; şifre bu depoda yazmaz.
+- Kayıt olan diğer herkes **kullanıcı**dır.
 - Yönetici bir firmaya sahip e-postası atayınca o hesap **işletme sahibi** olur ve İşletme girişinden girer.
   Açık rezervasyonu olan kullanıcı sahip yapılamaz. Son firması da elinden çıkan sahip yeniden kullanıcı olur.
 - Yönetici her firmayı, sahip yalnızca kendi firmasını düzenler ve siler. Düzenlemede masalar ve giriş
   kodu değişmez; yeni saatler alınmış rezervasyonları dışarıda bırakamaz.
 - Yaklaşan ya da süren rezervasyonu olan firma silinemez. Silinen firma listelerden kalkar, ama
   kullanıcıların geçmiş rezervasyonlarında adı görünmeye devam eder.
-- Yetki ekranda değil servis katmanında (`Services/Admin/VenueManagementService.swift`) denetlenir;
-  rol her işlemde veritabanından yeniden okunur.
+- Yetki ekranda değil veritabanında denetlenir; istek uygulama dışından gönderilse de sonuç değişmez.
 
 > **Apple ile giriş için not:** Bu özellik yalnızca ücretli Apple Developer hesabıyla imzalanan
 > uygulamada uçtan uca çalışır. Simülatör derlemesinde yetki (`Nesto.entitlements`) eklidir ve
@@ -174,13 +166,22 @@ kendi rolünün girişinden girer. Kayıt ve Apple ile giriş Kullanıcı bölü
 | İstek | Uç nokta | Nerede |
 |---|---|---|
 | GET hava durumu | `https://api.open-meteo.com/v1/forecast?latitude=…&longitude=…&current=temperature_2m,weather_code,is_day` | `Services/Weather` (ana sayfa ve mekân detayı ortak kullanır) |
-| POST rezervasyon | `https://dummyjson.com/todos/add` | `Scenes/Reserve/Network` |
+| GET mekânlar | `https://<proje>.supabase.co/rest/v1/venues` | `Data/Remote/RemoteVenueRepository` |
+| POST rezervasyon, iptal, giriş, yönetim | `…/rest/v1/rpc/<fonksiyon>` (ör. `create_reservation`) | `Data/Remote`, `Services/Admin` |
+| POST giriş, yenileme, kayıt | `…/auth/v1/token`, `…/functions/v1/register` | `Data/Remote/SupabaseGateway` |
 
-İki servis de anahtar istemez. DummyJSON isteği gerçekten gönderir ve bir kimlik döndürür; bu kimlik
-yerel kayda `remoteId` olarak eklenir. Ama sunucu kaydı saklamaz, yani bu bir **sahte arka uçtur**.
-Gerçek bir arka uca (ör. Supabase) geçerken yalnızca `Domain` ve endpoint `path` değeri değişir.
+### Ortak veritabanı
 
-Mekânlar ve doluluklar Android sürümündeki gibi **örnek veridir** ve uygulamada açıkça belirtilir.
+- **Çakışma**: Aynı masa aynı saatte iki kişiye verilemez. Kural veritabanı kısıtıdır
+  (`reservations_table_free`); iki telefon aynı anda isterse yalnızca biri kabul edilir.
+- **Canlı güncelleme**: Uygulama açıkken dört saniyede bir değişiklik sayacını okur; başka telefonda bir şey
+  değiştiyse açık ekranlar tazelenir.
+- **İnternet gerekir**: Bağlantı yoksa ekran hata ve "yeniden dene" gösterir.
+- **Ücretsiz plan**: Proje bir süre kullanılmazsa duraklatılabilir; sunumdan önce Supabase panelinden bakın.
+- **Yeniden kurulum**: `supabase/migrations` sırayla, ardından `supabase/seed.sql` çalıştırılır ve
+  `supabase/functions/register` yayınlanır.
+
+Mekânlar **örnek veridir** ve uygulamada açıkça belirtilir; doluluklar uygulamadaki gerçek rezervasyonlardır.
 
 ## 7. Özgün özellikler
 
@@ -197,7 +198,8 @@ Mekânlar ve doluluklar Android sürümündeki gibi **örnek veridir** ve uygula
 Swift kodu Android'de çalışmaz. Uyum **veri ve davranış** düzeyindedir:
 
 - Aynı 6 mekân, masalar, çalışma saatleri ve görseller kullanılır.
-- Örnek doluluklar aynı algoritmayla (FNV-1a) üretilir. `OccupancyParityTests`, Android'deki
+- iOS'ta doluluk artık ortak veritabanından gelir. Android'in örnek doluluk algoritması (FNV-1a) yalnızca
+  cihazda çalışan `local()` sürümündedir. `OccupancyParityTests`, Android'deki
   TypeScript kodunu JavaScriptCore'da çalıştırıp iki haftalık bütün dolulukların bit düzeyinde
   aynı olduğunu doğrular.
 - Rezervasyon durumları (`pending`, `confirmed`, `checked_in`, `completed`, `cancelled`, `no_show`),
@@ -230,10 +232,11 @@ Her mekânın kodu, detay ekranının altındaki "Giriş kodu" bölümünde gör
 
 | Kontrol | Durum |
 |---|---|
-| Uygulama birim testleri (67) | Geçti, iOS 26.5 simülatörü |
-| NestoNetwork testleri (6) | Geçti, `swift test` |
+| Uygulama birim testleri (80) | Geçti, iOS 26.5 simülatörü |
+| NestoNetwork testleri (7) | Geçti, `swift test` |
 | Derleme | iOS 26.5 ve iOS 17.4 simülatörü, uyarısız |
-| Simülatörde elle deneme | Ana sayfa → Keşfet → Detay → Masa → Saat → Rezervasyon (POST yanıtı alındı) → Rezervasyonlarım (iptal, sil) → Profil → QR (elle kod) |
+| Ortak veritabanı | Gerçek sunucuda 61 kural kontrolü geçti. Simülatör ve ikinci bir istemciyle kayıt, çakışma, iptal, rol değişimi, yönetici paneli ve firma ekleme denendi |
+| Simülatörde elle deneme (önceki sürüm) | Ana sayfa → Keşfet → Detay → Masa → Saat → Rezervasyon (POST yanıtı alındı) → Rezervasyonlarım (iptal, sil) → Profil → QR (elle kod) |
 | Simülatörde hesap akışı | Kayıt (alan hataları, şifre kuralları, KVKK metni ve onayı) → çıkış → hatalı şifre → giriş → ad düzenleme → hesabı silme |
 | Apple ile giriş | Apple penceresi açılıyor; Apple hesabıyla uçtan uca giriş **denenmedi** (ücretli geliştirici hesabı ve simülatörde Apple hesabı gerekir). Hesap tarafı birim testlerle doğrulandı |
 | Gerçek cihazda kamera ile QR okuma | Denendi: iPhone 17, iOS 27.2.1. Mekân kodu kamerayla okutuldu, rezervasyona giriş yapıldı |

@@ -42,7 +42,7 @@ extension AuthError: LocalizedError {
         case .notSignedIn:
             return "Oturumun kapanmış. Yeniden giriş yap."
         case .storageFailed:
-            return "Bilgiler cihaza kaydedilemedi. Yeniden dene."
+            return "Bilgiler kaydedilemedi. Yeniden dene."
         }
     }
 }

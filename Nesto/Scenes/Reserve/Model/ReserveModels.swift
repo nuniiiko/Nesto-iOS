@@ -51,19 +51,15 @@ struct ReserveDay: Identifiable, Hashable {
 
 // MARK: - SyncStatus
 
-/// Sunucuya gönderimin durumu. Gönderim başarısız olsa da rezervasyon cihazda kayıtlıdır.
+/// Rezervasyonun ortak veritabanındaki durumu.
 enum SyncStatus: Equatable {
     case idle
-    case syncing
     case synced(remoteId: Int)
-    case failed
 
     var text: String? {
         switch self {
         case .idle: return nil
-        case .syncing: return "Sunucuya gönderiliyor…"
         case .synced(let id): return "Sunucuya kaydedildi (#\(id))"
-        case .failed: return "Sunucuya gönderilemedi; rezervasyon telefonunda kayıtlı."
         }
     }
 }

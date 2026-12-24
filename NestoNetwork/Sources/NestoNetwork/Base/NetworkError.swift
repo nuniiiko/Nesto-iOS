@@ -25,6 +25,9 @@ public enum NetworkError: Error, Equatable, Sendable {
     /// Sunucu 2xx dışında bir durum kodu döndü.
     case statusCode(Int)
 
+    /// Sunucu isteği, nedenini açıklayan bir gövdeyle reddetti (ör. iş kuralı hatası).
+    case rejected(ServerRejection)
+
     /// Gelen JSON modele çevrilemedi.
     case decodingError
 }
@@ -40,6 +43,8 @@ extension NetworkError: LocalizedError {
             return "Sunucuya ulaşılamadı. Bağlantını kontrol et."
         case .statusCode(let code):
             return "Sunucu isteği kabul etmedi (\(code))."
+        case .rejected:
+            return "Sunucu isteği kabul etmedi. Yeniden dene."
         case .badURL, .encodingError, .invalidResponse, .decodingError:
             return "Sunucudan beklenmeyen bir cevap geldi."
         }

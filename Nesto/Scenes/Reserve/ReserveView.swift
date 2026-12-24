@@ -240,8 +240,7 @@ private struct ReserveConfirmationView: View {
     private var syncSymbol: String {
         switch syncStatus {
         case .synced: return "checkmark.icloud"
-        case .failed: return "exclamationmark.icloud"
-        case .idle, .syncing: return "icloud.and.arrow.up"
+        case .idle: return "icloud.and.arrow.up"
         }
     }
 
