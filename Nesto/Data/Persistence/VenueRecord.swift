@@ -73,33 +73,18 @@ final class VenueRecord {
 
     /// Kayıt bozuksa `nil`; bozuk bir kayıt diğer mekânların listelenmesini engellemez.
     var item: VenueWithTables? {
-        guard let type = VenueType(rawValue: typeRaw),
-              let details = try? JSONDecoder().decode(VenueDetailsPayload.self, from: detailsData) else { return nil }
-        let venue = Venue(
+        guard let details = try? JSONDecoder().decode(VenueDetailsPayload.self, from: detailsData) else { return nil }
+        return details.makeItem(
             id: id,
             name: name,
-            type: type,
+            typeRaw: typeRaw,
             district: district,
             address: address,
             summary: summary,
-            photos: details.photos.map { VenuePhoto(id: $0.id, assetName: $0.assetName, caption: $0.caption) },
-            plan: VenuePlan(assetName: details.planAsset, lampAssetPrefix: details.lampAssetPrefix),
-            hours: details.hours.map { $0.map { MinuteRange(start: $0.start, end: $0.end) } },
-            utcOffsetMinutes: utcOffsetMinutes,
+            checkInCode: checkInCode,
             coordinate: Coordinate(latitude: latitude, longitude: longitude),
-            checkInCode: checkInCode
+            utcOffsetMinutes: utcOffsetMinutes
         )
-        let tables = details.tables.map { table in
-            VenueTable(
-                id: table.id,
-                venueId: id,
-                number: table.number,
-                capacity: table.capacity,
-                features: table.features.compactMap(TableFeature.init(rawValue:)),
-                position: PlanRect(x: table.x, y: table.y, width: table.width, height: table.height)
-            )
-        }
-        return VenueWithTables(venue: venue, tables: tables)
     }
 }
 
@@ -159,5 +144,51 @@ extension VenueDetailsPayload {
                 )
             }
         )
+    }
+}
+
+// MARK: - VenueDetailsPayload + Mapping
+
+extension VenueDetailsPayload {
+
+    /// Sütunlardaki alanlarla birleşip mekânı üretir; cihazdaki kayıt ve sunucu yanıtı aynı eşlemeyi kullanır.
+    /// Tür tanınmıyorsa `nil`.
+    func makeItem(
+        id: String,
+        name: String,
+        typeRaw: String,
+        district: String,
+        address: String,
+        summary: String,
+        checkInCode: String,
+        coordinate: Coordinate,
+        utcOffsetMinutes: Int
+    ) -> VenueWithTables? {
+        guard let type = VenueType(rawValue: typeRaw) else { return nil }
+        let venue = Venue(
+            id: id,
+            name: name,
+            type: type,
+            district: district,
+            address: address,
+            summary: summary,
+            photos: photos.map { VenuePhoto(id: $0.id, assetName: $0.assetName, caption: $0.caption) },
+            plan: VenuePlan(assetName: planAsset, lampAssetPrefix: lampAssetPrefix),
+            hours: hours.map { $0.map { MinuteRange(start: $0.start, end: $0.end) } },
+            utcOffsetMinutes: utcOffsetMinutes,
+            coordinate: coordinate,
+            checkInCode: checkInCode
+        )
+        let venueTables = tables.map { table in
+            VenueTable(
+                id: table.id,
+                venueId: id,
+                number: table.number,
+                capacity: table.capacity,
+                features: table.features.compactMap(TableFeature.init(rawValue:)),
+                position: PlanRect(x: table.x, y: table.y, width: table.width, height: table.height)
+            )
+        }
+        return VenueWithTables(venue: venue, tables: venueTables)
     }
 }

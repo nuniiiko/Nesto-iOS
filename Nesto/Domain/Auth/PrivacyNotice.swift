@@ -18,7 +18,7 @@ nonisolated enum PrivacyNotice {
         var id: String { title }
     }
 
-    static let version = "2026-12"
+    static let version = "2026-12-2"
 
     static let title = "Kişisel Verilerin Korunması Hakkında Aydınlatma Metni"
 
@@ -65,18 +65,19 @@ nonisolated enum PrivacyNotice {
         Section(
             title: "5. Saklama yeri ve aktarım",
             body: """
-            Hesap ve rezervasyon bilgilerin telefonunda saklanır; şifre özeti iOS Anahtar Zinciri'nde \
-            tutulur. Hava durumunu göstermek için yalnızca mekânın konumu Open-Meteo'ya gönderilir; \
-            senin konumun ya da kimlik bilgilerin gönderilmez. Rezervasyon özeti (mekân, masa, saat) \
-            senkronizasyon için sunucuya iletilir; adın ve e-postan bu istekte yer almaz. Veriler \
-            yurt dışına kimlik bilgilerinle birlikte aktarılmaz.
+            Hesap, rezervasyon ve tercih bilgilerin Supabase'in Almanya'daki (Frankfurt) veritabanında \
+            saklanır; bu, verilerinin yurt dışında tutulması demektir. Şifrenin yalnızca özeti sunucudadır; \
+            oturum anahtarın telefonunun Anahtar Zinciri'nde tutulur. Hava durumunu göstermek için yalnızca mekânın konumu Open-Meteo'ya gönderilir; \
+            senin konumun ya da kimlik bilgilerin gönderilmez. Diğer kullanıcılar ve işletme \
+            sahipleri masanın dolu olduğunu görür, kimin ayırdığını görmez. Yönetici, firma sahibi yapılan \
+            hesabın e-postasını görür.
             """
         ),
         Section(
             title: "6. Saklama süresi",
             body: """
             Verilerin hesabın açık olduğu sürece saklanır. Profil ekranından hesabını sildiğinde \
-            hesabın, rezervasyonların, tercihlerin ve şifre özetin cihazdan kalıcı olarak silinir.
+            hesabın, rezervasyonların, tercihlerin ve şifre özetin veritabanından kalıcı olarak silinir.
             """
         ),
         Section(

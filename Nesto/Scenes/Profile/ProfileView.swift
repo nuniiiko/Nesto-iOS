@@ -68,7 +68,7 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
                 }
                 account(profile)
                 SampleDataNotice(
-                    text: "Profil ve rezervasyonlar yalnızca bu telefonda saklanır.",
+                    text: "Profil ve rezervasyonlar ortak veritabanında saklanır.",
                     isVisible: viewModel.usesSampleData
                 )
             }
@@ -188,7 +188,7 @@ struct ProfileView<ViewModel: ProfileViewModelInterface>: View {
                             Button("Hesabı kalıcı olarak sil", role: .destructive, action: viewModel.didConfirmDeleteAccount)
                             Button("Vazgeç", role: .cancel) { }
                         } message: {
-                            Text("Hesabın, rezervasyonların ve tercihlerin bu telefondan silinir. Bu işlem geri alınamaz.")
+                            Text("Hesabın, rezervasyonların ve tercihlerin kalıcı olarak silinir. Bu işlem geri alınamaz.")
                         }
                     }
                 }

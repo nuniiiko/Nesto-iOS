@@ -45,6 +45,9 @@ public final class Client: ClientProtocol {
             throw NetworkError.invalidResponse
         }
         guard (200...299).contains(httpResponse.statusCode) else {
+            if let rejection = ServerRejection(statusCode: httpResponse.statusCode, body: data) {
+                throw NetworkError.rejected(rejection)
+            }
             throw NetworkError.statusCode(httpResponse.statusCode)
         }
 
