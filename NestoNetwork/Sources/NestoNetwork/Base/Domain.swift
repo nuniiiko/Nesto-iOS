@@ -18,6 +18,9 @@ public enum Domain: Sendable {
     /// DummyJSON test API'si. Supabase bağlanana kadar sahte backend görevi görür.
     case dummyJson
 
+    /// Supabase projesinin adresi (ör. `abcd.supabase.co`). Proje kodda yapılandırılır.
+    case supabase(host: String)
+
     // MARK: - Properties
 
     /// Her domain'in ana adresi (host).
@@ -27,6 +30,8 @@ public enum Domain: Sendable {
             return "api.open-meteo.com"
         case .dummyJson:
             return "dummyjson.com"
+        case .supabase(let host):
+            return host
         }
     }
 }

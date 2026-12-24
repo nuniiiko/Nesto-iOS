@@ -89,7 +89,9 @@ final class AppDependencies {
             context: context,
             session: session,
             venueProvider: { (try? venueStore.allVenues()) ?? venues },
-            simulator: OccupancySimulator()
+            simulator: OccupancySimulator(),
+            // Ortak veritabanı yapılandırıldıysa rezervasyonlar telefonlar arasında paylaşılır.
+            shared: SupabaseConfig.isConfigured ? SupabaseReservationStore(client: client) : nil
         )
         return AppDependencies(
             modelContainer: container,

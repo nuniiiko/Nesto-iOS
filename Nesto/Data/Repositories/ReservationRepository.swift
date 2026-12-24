@@ -48,6 +48,11 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
     /// Mekânlar her kullanımda güncel kaynaktan okunur: yöneticinin eklediği mekân hemen rezerve edilebilir.
     private let venueProvider: () -> [VenueWithTables]
     private let simulator: OccupancySimulator
+    /// Telefonlar arası ortak tablo (Supabase). `nil` ise yalnızca bu telefonun verisi kullanılır.
+    /// İnternet yoksa da yalnızca bu telefonun verisiyle devam edilir.
+    private let shared: SharedReservationStoreProtocol?
+    /// Ortak tablodaki rezervasyonların durumunu hesaplamak için saat (testlerde sabitlenir).
+    private let clock: () -> Date
     private let changeSubject = PassthroughSubject<Void, Never>()
 
     var changes: AnyPublisher<Void, Never> {
@@ -56,16 +61,32 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
 
     // MARK: - Init
 
-    init(context: ModelContext, session: SessionStore, venueProvider: @escaping () -> [VenueWithTables], simulator: OccupancySimulator) {
+    init(
+        context: ModelContext,
+        session: SessionStore,
+        venueProvider: @escaping () -> [VenueWithTables],
+        simulator: OccupancySimulator,
+        shared: SharedReservationStoreProtocol? = nil,
+        clock: @escaping () -> Date = Date.init
+    ) {
         self.context = context
         self.session = session
         self.venueProvider = venueProvider
         self.simulator = simulator
+        self.shared = shared
+        self.clock = clock
     }
 
     /// Sabit mekân listesiyle (testler ve önizlemeler).
-    convenience init(context: ModelContext, session: SessionStore, venues: [VenueWithTables], simulator: OccupancySimulator) {
-        self.init(context: context, session: session, venueProvider: { venues }, simulator: simulator)
+    convenience init(
+        context: ModelContext,
+        session: SessionStore,
+        venues: [VenueWithTables],
+        simulator: OccupancySimulator,
+        shared: SharedReservationStoreProtocol? = nil,
+        clock: @escaping () -> Date = Date.init
+    ) {
+        self.init(context: context, session: session, venueProvider: { venues }, simulator: simulator, shared: shared, clock: clock)
     }
 
     private var venues: [String: VenueWithTables] {
@@ -77,22 +98,34 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
     func reservations(now: Date) async throws -> [ReservationDetails] {
         let records = try fetchRecords()
         // Varış süresi geçenler "gelinmedi", süresi biten girişler "tamamlandı" olur.
-        var didChange = false
+        var changed: [Reservation] = []
         for record in records {
             let resolved = ReservationRules.resolvedStatus(of: record.reservation, now: now)
             if resolved != record.status {
                 record.status = resolved
-                didChange = true
+                changed.append(record.reservation)
             }
         }
-        if didChange {
+        if !changed.isEmpty {
             try context.save()
+            // "Gelinmedi" olan rezervasyonun masası diğer telefonlarda da boşalsın.
+            pushToShared(changed)
         }
         return records.compactMap { details(for: $0.reservation) }
     }
 
     func busyIntervals(for item: VenueWithTables, on dateKey: String, excluding reservationId: String?) async throws -> [BusyInterval] {
-        try busy(for: item, on: dateKey, excluding: reservationId)
+        let local = try busy(for: item, on: dateKey, excluding: reservationId)
+        let offset = item.venue.utcOffsetMinutes
+        let remote = await sharedReservations(atVenue: item.venue.id)
+            .filter { $0.id != reservationId }
+            .compactMap { reservation -> BusyInterval? in
+                let start = VenueClock.localTime(of: reservation.startsAt, offsetMinutes: offset)
+                guard start.dateKey == dateKey else { return nil }
+                let duration = Int(reservation.endsAt.timeIntervalSince(reservation.startsAt) / 60)
+                return BusyInterval(tableId: reservation.tableId, range: MinuteRange(start: start.minutes, end: start.minutes + duration))
+            }
+        return (local + remote).sorted { $0.range.start < $1.range.start }
     }
 
     // MARK: - Write
@@ -111,7 +144,10 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
             checkedInAt: nil,
             remoteId: nil
         )
-        context.insert(ReservationRecord(reservation: reservation, ownerId: try currentAccountId()))
+        let ownerId = try currentAccountId()
+        // Önce ortak tabloya yazılır: masa başka telefondan ayrıldıysa veritabanı reddeder.
+        try await claimInShared(reservation)
+        context.insert(ReservationRecord(reservation: reservation, ownerId: ownerId))
         try saveAndNotify()
         return try requireDetails(for: reservation)
     }
@@ -122,6 +158,11 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
             throw RepositoryError.notModifiable
         }
         try validate(venueId: record.venueId, tableId: record.tableId, startsAt: startsAt, endsAt: endsAt, excluding: reservationId)
+
+        var moved = record.reservation
+        moved.startsAt = startsAt
+        moved.endsAt = endsAt
+        try await claimInShared(moved, isUpdate: true)
 
         record.startsAt = startsAt
         record.endsAt = endsAt
@@ -136,6 +177,7 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         }
         record.status = .cancelled
         try saveAndNotify()
+        pushToShared([record.reservation])
     }
 
     func checkIn(_ reservationId: String, at date: Date) async throws -> ReservationDetails {
@@ -146,6 +188,7 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         record.status = .checkedIn
         record.checkedInAt = date
         try saveAndNotify()
+        pushToShared([record.reservation])
         return try requireDetails(for: record.reservation)
     }
 
@@ -158,18 +201,21 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         record.endedAt = date
         record.status = .completed
         try saveAndNotify()
+        pushToShared([record.reservation])
         return try requireDetails(for: record.reservation)
     }
 
     func reservations(atVenue venueId: String, now: Date) async throws -> [ReservationDetails] {
         // Yalnızca okunur: durumlar kaydedilmeden, o anki kurala göre hesaplanır.
-        try fetchAllRecords()
-            .filter { $0.venueId == venueId }
-            .compactMap { record in
-                var reservation = record.reservation
-                reservation.status = ReservationRules.resolvedStatus(of: reservation, now: now)
-                return details(for: reservation)
-            }
+        let local = try fetchAllRecords().filter { $0.venueId == venueId }.map(\.reservation)
+        let localIds = Set(local.map(\.id))
+        // Başka telefonlardan yapılan rezervasyonlar da işletme panelinde görünür.
+        let remote = await sharedReservations(atVenue: venueId, includingLocal: true).filter { !localIds.contains($0.id) }
+        return (local + remote).compactMap { reservation in
+            var reservation = reservation
+            reservation.status = ReservationRules.resolvedStatus(of: reservation, now: now)
+            return details(for: reservation)
+        }
     }
 
     func delete(_ reservationId: String) async throws {
@@ -217,6 +263,46 @@ final class SwiftDataReservationRepository: ReservationRepositoryProtocol {
         }
         if overlapsOwn {
             throw RepositoryError.overlapsOwnReservation
+        }
+    }
+
+    // MARK: - Shared Table
+
+    /// Başka telefonların hâlâ masayı tutan rezervasyonları. Bu telefonda kaydı olanlar yerelden okunur.
+    /// İnternet yoksa boş döner; uygulama bu telefonun verisiyle çalışmaya devam eder.
+    private func sharedReservations(atVenue venueId: String, includingLocal: Bool = false) async -> [Reservation] {
+        guard let shared else { return [] }
+        let now = clock()
+        guard let rows = try? await shared.reservations(atVenue: venueId, endingAfter: now.addingTimeInterval(-86_400)) else { return [] }
+        let localIds = includingLocal ? [] : Set(((try? fetchAllRecords()) ?? []).map(\.id))
+        return rows.filter { row in
+            !localIds.contains(row.id) && ReservationRules.resolvedStatus(of: row, now: now).blocksTable
+        }
+    }
+
+    /// Masayı ortak tabloda ayırır. Çakışma varsa "masa dolu" hatası verir; internet yoksa sessizce geçer.
+    private func claimInShared(_ reservation: Reservation, isUpdate: Bool = false) async throws {
+        guard let shared else { return }
+        do {
+            if isUpdate {
+                try await shared.update(reservation)
+            } else {
+                try await shared.insert(reservation)
+            }
+        } catch SharedStoreError.conflict {
+            throw RepositoryError.tableUnavailable
+        } catch {
+            // Ağ hatası: rezervasyon bu telefonda yine de yapılır.
+        }
+    }
+
+    /// Durum değişikliğini (iptal, giriş, bitiş) ortak tabloya bildirir; sonucu beklenmez.
+    private func pushToShared(_ reservations: [Reservation]) {
+        guard let shared, !reservations.isEmpty else { return }
+        Task {
+            for reservation in reservations {
+                try? await shared.update(reservation)
+            }
         }
     }
 

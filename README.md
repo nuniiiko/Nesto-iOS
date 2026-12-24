@@ -174,10 +174,29 @@ Yönetim paneli web'de değil, uygulamanın içindedir.
 |---|---|---|
 | GET hava durumu | `https://api.open-meteo.com/v1/forecast?latitude=…&longitude=…&current=temperature_2m,weather_code,is_day` | `Services/Weather` (ana sayfa ve mekân detayı ortak kullanır) |
 | POST rezervasyon | `https://dummyjson.com/todos/add` | `Scenes/Reserve/Network` |
+| GET / POST / PATCH ortak rezervasyon | `https://<proje>.supabase.co/rest/v1/reservations` | `Services/Shared` |
 
-İki servis de anahtar istemez. DummyJSON isteği gerçekten gönderir ve bir kimlik döndürür; bu kimlik
+Open-Meteo ve DummyJSON anahtar istemez. DummyJSON isteği gerçekten gönderir ve bir kimlik döndürür; bu kimlik
 yerel kayda `remoteId` olarak eklenir. Ama sunucu kaydı saklamaz, yani bu bir **sahte arka uçtur**.
-Gerçek bir arka uca (ör. Supabase) geçerken yalnızca `Domain` ve endpoint `path` değeri değişir.
+
+### Telefonlar arası ortak rezervasyon (Supabase)
+
+Rezervasyonun masa, saat ve durum bilgisi Supabase'deki tek bir `reservations` tablosunda da tutulur.
+Böylece bir telefonda yapılan rezervasyon diğer telefonlarda masayı dolu gösterir, işletme paneli başka
+telefonlardan gelen rezervasyonları görür ve iptal edilen masa her yerde boşalır.
+
+- **Çift rezervasyonu veritabanı engeller.** Tablodaki `no_double_booking` kısıtı aynı masada çakışan aktif
+  rezervasyonu reddeder (Postgres hatası `23P01`). İki telefon aynı anda denese bile yalnızca biri kazanır;
+  uygulama diğerine "Bu saatler az önce doldu" der.
+- **Mimari değişmedi.** Ekranlar ve ViewModel'ler aynı; yalnızca `SwiftDataReservationRepository`'ye isteğe bağlı
+  bir `SharedReservationStoreProtocol` verildi. İstekler yine `NestoNetwork` paketiyle gider (`Domain.supabase`).
+- **Hesaplar paylaşılmaz.** Giriş, kayıt, şifre özetleri ve kişisel bilgiler yalnızca telefonda kalır. Tabloda ad,
+  e-posta ya da hesap kimliği yoktur; yalnızca rezervasyon kimliği, mekân, masa, saat ve durum vardır.
+- **İnternet yoksa** uygulama yalnızca telefondaki veriyle çalışmaya devam eder.
+- **Sınır:** Ortak tablo örnek mekânlar için çalışır; yöneticinin eklediği firmalar yalnızca o telefonda vardır.
+- **Güvenlik notu (demo):** Uygulamada yalnızca herkese açık (publishable) anahtar vardır. Tablo herkese okuma,
+  ekleme ve güncelleme izni verir (RLS politikaları açık); silme izni yoktur. Gerçek bir üründe yazma işlemleri
+  kimlik doğrulamalı kullanıcıya bağlanmalıdır.
 
 Mekânlar ve doluluklar Android sürümündeki gibi **örnek veridir** ve uygulamada açıkça belirtilir.
 
