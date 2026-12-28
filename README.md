@@ -143,8 +143,8 @@ kendi rolünün girişinden girer. Kayıt ve Apple ile giriş Kullanıcı bölü
 | İşletme sahibi | İşletmem, Profil |
 | Yönetici | Yönetim, Profil |
 
-- **Yönetici**: `yonetici@nesto.app` adresiyle kayıt olan **ilk** hesap yönetici olur (tek kullanımlık davet,
-  `private.admin_invites`). Şifreyi kayıt olan kişi belirler; şifre bu depoda yazmaz.
+- **Yönetici**: Tek bir yönetici hesabı vardır; kayıt ekranından yönetici olunamaz.
+  Rolü uygulama değil, veritabanı belirler.
 - Kayıt olan diğer herkes **kullanıcı**dır.
 - Yönetici bir firmaya sahip e-postası atayınca o hesap **işletme sahibi** olur ve İşletme girişinden girer.
   Açık rezervasyonu olan kullanıcı sahip yapılamaz. Son firması da elinden çıkan sahip yeniden kullanıcı olur.
